@@ -1,10 +1,10 @@
 {
   "region": "DE",
-  "input_programmes": 219045,
+  "input_programmes": 220605,
   "quarantined": 0,
-  "unique_retained_programmes": 151544,
-  "metadata_merged_records": 67420,
-  "preserved_alternative_records": 81,
+  "unique_retained_programmes": 152256,
+  "metadata_merged_records": 68258,
+  "preserved_alternative_records": 91,
   "identity_evidence": [
     {
       "left": [
@@ -3221,6 +3221,17 @@
     {
       "left": [
         "DE-MASTER.xml.gz",
+        "CBSNews247.us@SD"
+      ],
+      "right": [
+        "DE-PLUTO.xml.gz",
+        "PlutoTV.de.62441d6ded1827000763dcda"
+      ],
+      "reason": "name-and-schedule"
+    },
+    {
+      "left": [
+        "DE-MASTER.xml.gz",
         "RTLSuper.de@HD"
       ],
       "right": [
@@ -3276,28 +3287,6 @@
     {
       "left": [
         "DE-MASTER.xml.gz",
-        "DF1.de@SD"
-      ],
-      "right": [
-        "DE-SAMSUNG.xml.gz",
-        "SamsungTVPlus.de.DE400010IF"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
-        "ServusTV.at@SD"
-      ],
-      "right": [
-        "DE-SAMSUNG.xml.gz",
-        "SamsungTVPlus.de.DE400010IF"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
         "DeluxeMusic.de@HD"
       ],
       "right": [
@@ -3325,17 +3314,6 @@
       "right": [
         "DE-PLUTO.xml.gz",
         "PlutoTV.de.5ce40f42ba7f7f5ea9518fe1"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
-        "LoveThePlanet.es@DE"
-      ],
-      "right": [
-        "DE-SAMSUNG.xml.gz",
-        "SamsungTVPlus.de.DEBC4700004VZ"
       ],
       "reason": "name-and-schedule"
     },
@@ -3424,17 +3402,6 @@
       "right": [
         "DE-MASTER.xml.gz",
         "MotorvisionPlus.de@SD"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
-        "NickJr.au@SD"
-      ],
-      "right": [
-        "DE-PLUTO.xml.gz",
-        "PlutoTV.de.67f3eb1c443f0671bc03ece8"
       ],
       "reason": "name-and-schedule"
     },
@@ -3540,6 +3507,28 @@
     {
       "left": [
         "DE-MASTER.xml.gz",
+        "PlutoTVExplore.de@DACH"
+      ],
+      "right": [
+        "DE-PLUTO.xml.gz",
+        "PlutoTV.de.5ad9b8551b95267e225e59c1"
+      ],
+      "reason": "name-and-schedule"
+    },
+    {
+      "left": [
+        "DE-MASTER.xml.gz",
+        "PlutoTVFood.de@DACH"
+      ],
+      "right": [
+        "DE-PLUTO.xml.gz",
+        "PlutoTV.de.5dc280c9aa218c0009724b4b"
+      ],
+      "reason": "name-and-schedule"
+    },
+    {
+      "left": [
+        "DE-MASTER.xml.gz",
         "PlutoTVHeisseNachteRetro.de@DACH"
       ],
       "right": [
@@ -3556,6 +3545,17 @@
       "right": [
         "DE-PLUTO.xml.gz",
         "PlutoTV.de.5d767b1c126c65d0a307355f"
+      ],
+      "reason": "name-and-schedule"
+    },
+    {
+      "left": [
+        "DE-MASTER.xml.gz",
+        "PlutoTVHorror.de@DACH"
+      ],
+      "right": [
+        "DE-PLUTO.xml.gz",
+        "PlutoTV.de.62f4f4b88157cf00075c22db"
       ],
       "reason": "name-and-schedule"
     },
@@ -3644,6 +3644,17 @@
       "right": [
         "DE-PLUTO.xml.gz",
         "PlutoTV.de.64be64445dc166000899ce75"
+      ],
+      "reason": "name-and-schedule"
+    },
+    {
+      "left": [
+        "DE-MASTER.xml.gz",
+        "PlutoTVSanfteBeruhrungen.de@DACH"
+      ],
+      "right": [
+        "DE-PLUTO.xml.gz",
+        "PlutoTV.de.67d983d6a1609bdb523f5f9b"
       ],
       "reason": "name-and-schedule"
     },
@@ -3925,50 +3936,6 @@
     {
       "left": [
         "DE-MASTER.xml.gz",
-        "SkySportBundesliga4.de@HD"
-      ],
-      "right": [
-        "DE-MASTER.xml.gz",
-        "SkySportBundesliga5.de@SD"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
-        "SkySportBundesliga5.de@HD"
-      ],
-      "right": [
-        "DE-MASTER.xml.gz",
-        "SkySportBundesliga6.de@SD"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
-        "SkySportBundesliga6.de@HD"
-      ],
-      "right": [
-        "DE-MASTER.xml.gz",
-        "SkySportBundesliga7.de@SD"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
-        "SkySportBundesliga7.de@HD"
-      ],
-      "right": [
-        "DE-MASTER.xml.gz",
-        "SkySportBundesliga8.de@SD"
-      ],
-      "reason": "name-and-schedule"
-    },
-    {
-      "left": [
-        "DE-MASTER.xml.gz",
         "SkySportF1.de@HD"
       ],
       "right": [
@@ -4046,6 +4013,17 @@
     {
       "left": [
         "DE-MASTER.xml.gz",
+        "VOX.de@HD"
+      ],
+      "right": [
+        "DE-MASTER.xml.gz",
+        "VOX.de@SD"
+      ],
+      "reason": "name-and-schedule"
+    },
+    {
+      "left": [
+        "DE-MASTER.xml.gz",
         "WorldPokerTour.us@Germany"
       ],
       "right": [
@@ -4112,179 +4090,19 @@
   ],
   "conflicts": [
     {
-      "id": "ServusTV.at@SD",
+      "id": "PlutoTV.de.64afe50c5dc16600087f3227",
       "new": [
         "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261204114000 +0000",
-        "20261204124500 +0000",
-        "genius"
+        "DAZNHeldinnenxPlutoTV.de@DACH",
+        "20261204214100 +0000",
+        "20261204235100 +0000",
+        "serie a women"
       ],
       "existing": [
-        "20261204114000 +0000",
-        "20261204124000 +0000",
-        "genius",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261204114000 +0000",
-        "20261204124500 +0000",
-        "genius"
-      ],
-      "existing": [
-        "20261204124000 +0000",
-        "20261204125500 +0000",
-        "horizont",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261204124500 +0000",
-        "20261204150500 +0000",
-        "frauen fussball"
-      ],
-      "existing": [
-        "20261204124000 +0000",
-        "20261204125500 +0000",
-        "horizont",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261204124500 +0000",
-        "20261204150500 +0000",
-        "frauen fussball"
-      ],
-      "existing": [
-        "20261204125500 +0000",
-        "20261204150500 +0000",
-        "u23 nationalmannschaft der frauen",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261206130000 +0000",
-        "20261206132500 +0000",
-        "einfach gut leben"
-      ],
-      "existing": [
-        "20261206130000 +0000",
-        "20261206131500 +0000",
-        "einfach gut leben",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261206130000 +0000",
-        "20261206132500 +0000",
-        "einfach gut leben"
-      ],
-      "existing": [
-        "20261206131500 +0000",
-        "20261206140500 +0000",
-        "kommissar rex",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261206132500 +0000",
-        "20261206142000 +0000",
-        "kommissar rex"
-      ],
-      "existing": [
-        "20261206131500 +0000",
-        "20261206140500 +0000",
-        "kommissar rex",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261206132500 +0000",
-        "20261206142000 +0000",
-        "kommissar rex"
-      ],
-      "existing": [
-        "20261206140500 +0000",
-        "20261206150000 +0000",
-        "kommissar rex",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261206142000 +0000",
-        "20261206151500 +0000",
-        "kommissar rex"
-      ],
-      "existing": [
-        "20261206140500 +0000",
-        "20261206150000 +0000",
-        "kommissar rex",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261206142000 +0000",
-        "20261206151500 +0000",
-        "kommissar rex"
-      ],
-      "existing": [
-        "20261206150000 +0000",
-        "20261206180500 +0000",
-        "penny del hauptrunde",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
-      ]
-    },
-    {
-      "id": "ServusTV.at@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DF1.de@SD",
-        "20261206151500 +0000",
-        "20261206180500 +0000",
-        "del"
-      ],
-      "existing": [
-        "20261206150000 +0000",
-        "20261206180500 +0000",
-        "penny del hauptrunde",
-        "DE-MAGENTA.xml.gz:ServusTV.at@SD"
+        "20261204000000 +0000",
+        "20261211233000 +0000",
+        "dazn heldinnen x pluto tv",
+        "DE-PLUTO.xml.gz:PlutoTV.de.64afe50c5dc16600087f3227"
       ]
     },
     {
@@ -4316,38 +4134,6 @@
         "20261205040000 +0000",
         "20261205043000 +0000",
         "ttt - titel thesen temperamente",
-        "DE-MAGENTA.xml.gz:DasErste.de@SD"
-      ]
-    },
-    {
-      "id": "DasErste.de@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DasErste.de@HD",
-        "20261206033000 +0000",
-        "20261206034300 +0000",
-        "deutschlandbilder"
-      ],
-      "existing": [
-        "20261206033000 +0000",
-        "20261206034500 +0000",
-        "deutschlandbilder",
-        "DE-MAGENTA.xml.gz:DasErste.de@SD"
-      ]
-    },
-    {
-      "id": "DasErste.de@SD",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "DasErste.de@HD",
-        "20261206034300 +0000",
-        "20261206034500 +0000",
-        "tagesschau"
-      ],
-      "existing": [
-        "20261206033000 +0000",
-        "20261206034500 +0000",
-        "deutschlandbilder",
         "DE-MAGENTA.xml.gz:DasErste.de@SD"
       ]
     },
@@ -4980,6 +4766,118 @@
       "new": [
         "DE-MASTER.xml.gz",
         "SRFernsehen.de@HD",
+        "20261209064000 +0000",
+        "20261209084000 +0000",
+        "panoramablick - das wetter im s\u00fcdwesten"
+      ],
+      "existing": [
+        "20261209064000 +0000",
+        "20261209080000 +0000",
+        "panoramablick - das wetter im s\u00fcdwesten",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SRFernsehen.de@HD",
+        "20261209064000 +0000",
+        "20261209084000 +0000",
+        "panoramablick - das wetter im s\u00fcdwesten"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SRFernsehen.de@HD",
+        "20261209084000 +0000",
+        "20261209092000 +0000",
+        "aktueller bericht"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SRFernsehen.de@HD",
+        "20261209092000 +0000",
+        "20261209095000 +0000",
+        "eisenbahn-romantik"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SRFernsehen.de@HD",
+        "20261209095000 +0000",
+        "20261209104000 +0000",
+        "sturm der liebe"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SRFernsehen.de@HD",
+        "20261209104000 +0000",
+        "20261209111000 +0000",
+        "aktiv und gesund"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SRFernsehen.de@HD",
+        "20261209111000 +0000",
+        "20261209115500 +0000",
+        "ard-buffet"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SRFernsehen.de@HD",
         "20261209150000 +0000",
         "20261209150400 +0000",
         "sr info"
@@ -5037,6 +4935,230 @@
         "20261210150500 +0000",
         "sr info",
         "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga2.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga1.de@HD",
+        "20261205164500 +0000",
+        "20261205204500 +0000",
+        "live bl: eintracht frankfurt - werder bremen, tipico topspiel der woche, 12. spieltag"
+      ],
+      "existing": [
+        "20261205164500 +0000",
+        "20261205201500 +0000",
+        "live bl: eintracht frankfurt - werder bremen, tipico topspiel der woche, 12. spieltag",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga2.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga2.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga1.de@HD",
+        "20261205164500 +0000",
+        "20261205204500 +0000",
+        "live bl: eintracht frankfurt - werder bremen, tipico topspiel der woche, 12. spieltag"
+      ],
+      "existing": [
+        "20261205201500 +0000",
+        "20261206050000 +0000",
+        "sendepause",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga2.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga2.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga1.de@HD",
+        "20261205204500 +0000",
+        "20261206050000 +0000",
+        "sendepause"
+      ],
+      "existing": [
+        "20261205201500 +0000",
+        "20261206050000 +0000",
+        "sendepause",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga2.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga3.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga2.de@HD",
+        "20261205220000 +0000",
+        "20261205233000 +0000",
+        "2. bl alle spiele, alle tore: die vodafone highlight-show, 14. spieltag, samstag komplett"
+      ],
+      "existing": [
+        "20261205220000 +0000",
+        "20261205230000 +0000",
+        "2. bl alle spiele, alle tore: die vodafone highlight-show, 14. spieltag, samstag komplett",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga3.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga3.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga2.de@HD",
+        "20261205220000 +0000",
+        "20261205233000 +0000",
+        "2. bl alle spiele, alle tore: die vodafone highlight-show, 14. spieltag, samstag komplett"
+      ],
+      "existing": [
+        "20261205230000 +0000",
+        "20261206050000 +0000",
+        "sendepause",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga3.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga3.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga2.de@HD",
+        "20261205233000 +0000",
+        "20261206050000 +0000",
+        "sendepause"
+      ],
+      "existing": [
+        "20261205230000 +0000",
+        "20261206050000 +0000",
+        "sendepause",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga3.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga4.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga3.de@HD",
+        "20261205164500 +0000",
+        "20261205204500 +0000",
+        "live bl: tactical feed: sge - svw, 12. spieltag"
+      ],
+      "existing": [
+        "20261205164500 +0000",
+        "20261205201500 +0000",
+        "live bl: tactical feed: sge - svw, 12. spieltag",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga4.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga4.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga3.de@HD",
+        "20261205164500 +0000",
+        "20261205204500 +0000",
+        "live bl: tactical feed: sge - svw, 12. spieltag"
+      ],
+      "existing": [
+        "20261205201500 +0000",
+        "20261206050000 +0000",
+        "sendepause",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga4.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportBundesliga4.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportBundesliga3.de@HD",
+        "20261205204500 +0000",
+        "20261206050000 +0000",
+        "sendepause"
+      ],
+      "existing": [
+        "20261205201500 +0000",
+        "20261206050000 +0000",
+        "sendepause",
+        "DE-MAGENTA.xml.gz:SkySportBundesliga4.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportNews.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportNews.de@HD",
+        "20261207110000 +0000",
+        "20261207113000 +0000",
+        "live sky sport news: fcb-pk vor prag"
+      ],
+      "existing": [
+        "20261207110000 +0000",
+        "20261207140000 +0000",
+        "live sky sport news: der mittag",
+        "DE-MAGENTA.xml.gz:SkySportNews.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportNews.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportNews.de@HD",
+        "20261207113000 +0000",
+        "20261207130000 +0000",
+        "live sky sport news: der mittag"
+      ],
+      "existing": [
+        "20261207110000 +0000",
+        "20261207140000 +0000",
+        "live sky sport news: der mittag",
+        "DE-MAGENTA.xml.gz:SkySportNews.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportNews.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportNews.de@HD",
+        "20261207130000 +0000",
+        "20261207133000 +0000",
+        "live sky sport news: fcb-training vor prag"
+      ],
+      "existing": [
+        "20261207110000 +0000",
+        "20261207140000 +0000",
+        "live sky sport news: der mittag",
+        "DE-MAGENTA.xml.gz:SkySportNews.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportNews.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportNews.de@HD",
+        "20261207133000 +0000",
+        "20261207140000 +0000",
+        "live sky sport news: der mittag"
+      ],
+      "existing": [
+        "20261207110000 +0000",
+        "20261207140000 +0000",
+        "live sky sport news: der mittag",
+        "DE-MAGENTA.xml.gz:SkySportNews.de@SD"
+      ]
+    },
+    {
+      "id": "SkySportNews.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "SkySportNews.de@HD",
+        "20261208050000 +0000",
+        "20261208070000 +0000",
+        "sky sport news: der morgen"
+      ],
+      "existing": [
+        "20261208050000 +0000",
+        "20261208080000 +0000",
+        "sky sport news: der morgen",
+        "DE-MAGENTA.xml.gz:SkySportNews.de@SD"
       ]
     },
     {
@@ -5197,6 +5319,70 @@
         "20261210183000 +0000",
         "wta: all access magazine show",
         "DE-MAGENTA.xml.gz:SkySportTennis.de@SD"
+      ]
+    },
+    {
+      "id": "VOX.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "VOX.de@HD",
+        "20261209035500 +0000",
+        "20261209043000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin"
+      ],
+      "existing": [
+        "20261209035500 +0000",
+        "20261209040000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin",
+        "DE-MAGENTA.xml.gz:VOX.de@SD"
+      ]
+    },
+    {
+      "id": "VOX.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "VOX.de@HD",
+        "20261209035500 +0000",
+        "20261209043000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin"
+      ],
+      "existing": [
+        "20261209040000 +0000",
+        "20261209043000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin",
+        "DE-MAGENTA.xml.gz:VOX.de@SD"
+      ]
+    },
+    {
+      "id": "VOX.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "VOX.de@HD",
+        "20261210035500 +0000",
+        "20261210043000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin"
+      ],
+      "existing": [
+        "20261210035500 +0000",
+        "20261210040000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin",
+        "DE-MAGENTA.xml.gz:VOX.de@SD"
+      ]
+    },
+    {
+      "id": "VOX.de@SD",
+      "new": [
+        "DE-MASTER.xml.gz",
+        "VOX.de@HD",
+        "20261210035500 +0000",
+        "20261210043000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin"
+      ],
+      "existing": [
+        "20261210040000 +0000",
+        "20261210043000 +0000",
+        "medical detectives - geheimnisse der gerichtsmedizin",
+        "DE-MAGENTA.xml.gz:VOX.de@SD"
       ]
     },
     {
@@ -5536,166 +5722,6 @@
       ]
     },
     {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210191500 +0000",
-        "20261210211000 +0000",
-        "die tiefseetaucher"
-      ],
-      "existing": [
-        "20261210191500 +0000",
-        "20261210211500 +0000",
-        "die tiefseetaucher",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210211000 +0000",
-        "20261210214000 +0000",
-        "rbb24"
-      ],
-      "existing": [
-        "20261210191500 +0000",
-        "20261210211500 +0000",
-        "die tiefseetaucher",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210211000 +0000",
-        "20261210214000 +0000",
-        "rbb24"
-      ],
-      "existing": [
-        "20261210211500 +0000",
-        "20261210214500 +0000",
-        "rbb24 berlin",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210214000 +0000",
-        "20261210223000 +0000",
-        "mord mit aussicht"
-      ],
-      "existing": [
-        "20261210211500 +0000",
-        "20261210214500 +0000",
-        "rbb24 berlin",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210214000 +0000",
-        "20261210223000 +0000",
-        "mord mit aussicht"
-      ],
-      "existing": [
-        "20261210214500 +0000",
-        "20261210223500 +0000",
-        "mord mit aussicht",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210223000 +0000",
-        "20261210232000 +0000",
-        "mord mit aussicht"
-      ],
-      "existing": [
-        "20261210214500 +0000",
-        "20261210223500 +0000",
-        "mord mit aussicht",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210223000 +0000",
-        "20261210232000 +0000",
-        "mord mit aussicht"
-      ],
-      "existing": [
-        "20261210223500 +0000",
-        "20261210232500 +0000",
-        "mord mit aussicht",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210232000 +0000",
-        "20261211005000 +0000",
-        "ferdinand von schirach: feinde"
-      ],
-      "existing": [
-        "20261210223500 +0000",
-        "20261210232500 +0000",
-        "mord mit aussicht",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261210232000 +0000",
-        "20261211005000 +0000",
-        "ferdinand von schirach: feinde"
-      ],
-      "existing": [
-        "20261210232500 +0000",
-        "20261211005500 +0000",
-        "ferdinand von schirach: feinde - gegen die zeit",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
-      "id": "rbbFernsehen.de@Berlin",
-      "new": [
-        "DE-MASTER.xml.gz",
-        "rbbFernsehen.de@SD",
-        "20261211005000 +0000",
-        "20261211022000 +0000",
-        "ferdinand von schirach: feinde"
-      ],
-      "existing": [
-        "20261210232500 +0000",
-        "20261211005500 +0000",
-        "ferdinand von schirach: feinde - gegen die zeit",
-        "DE-MASTER.xml.gz:rbbFernsehen.de@Berlin"
-      ]
-    },
-    {
       "id": "tagesschau24.de@SD",
       "new": [
         "DE-MASTER.xml.gz",
@@ -5772,38 +5798,6 @@
         "20261205040000 +0000",
         "20261205043000 +0000",
         "ttt - titel thesen temperamente",
-        "DE-MAGENTA.xml.gz:DasErste.de@SD"
-      ]
-    },
-    {
-      "id": "DasErste.de@SD",
-      "new": [
-        "DE-AMAZON.xml.gz",
-        "AmazonPrime.de.das-erste",
-        "20261206033000 +0000",
-        "20261206034300 +0000",
-        "deutschlandbilder"
-      ],
-      "existing": [
-        "20261206033000 +0000",
-        "20261206034500 +0000",
-        "deutschlandbilder",
-        "DE-MAGENTA.xml.gz:DasErste.de@SD"
-      ]
-    },
-    {
-      "id": "DasErste.de@SD",
-      "new": [
-        "DE-AMAZON.xml.gz",
-        "AmazonPrime.de.das-erste",
-        "20261206034300 +0000",
-        "20261206034500 +0000",
-        "tagesschau"
-      ],
-      "existing": [
-        "20261206033000 +0000",
-        "20261206034500 +0000",
-        "deutschlandbilder",
         "DE-MAGENTA.xml.gz:DasErste.de@SD"
       ]
     },
@@ -6268,6 +6262,118 @@
         "20261208150000 +0000",
         "20261208150500 +0000",
         "sr info",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-AMAZON.xml.gz",
+        "AmazonPrime.de.sr-fernsehen",
+        "20261209064000 +0000",
+        "20261209084000 +0000",
+        "panoramablick - das wetter im s\u00fcdwesten"
+      ],
+      "existing": [
+        "20261209064000 +0000",
+        "20261209080000 +0000",
+        "panoramablick - das wetter im s\u00fcdwesten",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-AMAZON.xml.gz",
+        "AmazonPrime.de.sr-fernsehen",
+        "20261209064000 +0000",
+        "20261209084000 +0000",
+        "panoramablick - das wetter im s\u00fcdwesten"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-AMAZON.xml.gz",
+        "AmazonPrime.de.sr-fernsehen",
+        "20261209084000 +0000",
+        "20261209092000 +0000",
+        "aktueller bericht"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-AMAZON.xml.gz",
+        "AmazonPrime.de.sr-fernsehen",
+        "20261209092000 +0000",
+        "20261209095000 +0000",
+        "eisenbahn-romantik"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-AMAZON.xml.gz",
+        "AmazonPrime.de.sr-fernsehen",
+        "20261209095000 +0000",
+        "20261209104000 +0000",
+        "sturm der liebe"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-AMAZON.xml.gz",
+        "AmazonPrime.de.sr-fernsehen",
+        "20261209104000 +0000",
+        "20261209111000 +0000",
+        "aktiv und gesund"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
+        "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
+      ]
+    },
+    {
+      "id": "SRFernsehen.de@SD",
+      "new": [
+        "DE-AMAZON.xml.gz",
+        "AmazonPrime.de.sr-fernsehen",
+        "20261209111000 +0000",
+        "20261209115500 +0000",
+        "ard-buffet"
+      ],
+      "existing": [
+        "20261209080000 +0000",
+        "20261209115500 +0000",
+        "live aus dem landtag des saarlandes",
         "DE-MAGENTA.xml.gz:SRFernsehen.de@SD"
       ]
     },
@@ -8590,8 +8696,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "CBSNews247.us@SD",
-      "canonical_id": "CBSNews247.us@SD",
-      "owner": "DE-MASTER.xml.gz"
+      "canonical_id": "PlutoTV.de.62441d6ded1827000763dcda",
+      "owner": "DE-PLUTO.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -8968,8 +9074,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "DF1.de@SD",
-      "canonical_id": "ServusTV.at@SD",
-      "owner": "DE-MAGENTA.xml.gz"
+      "canonical_id": "DF1.de@SD",
+      "owner": "DE-MASTER.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -10306,8 +10412,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "NickJr.au@SD",
-      "canonical_id": "PlutoTV.de.67f3eb1c443f0671bc03ece8",
-      "owner": "DE-PLUTO.xml.gz"
+      "canonical_id": "NickJr.au@SD",
+      "owner": "DE-MASTER.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -10774,14 +10880,14 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "PlutoTVExplore.de@DACH",
-      "canonical_id": "PlutoTVExplore.de@DACH",
-      "owner": "DE-MASTER.xml.gz"
+      "canonical_id": "PlutoTV.de.5ad9b8551b95267e225e59c1",
+      "owner": "DE-PLUTO.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "PlutoTVFood.de@DACH",
-      "canonical_id": "PlutoTVFood.de@DACH",
-      "owner": "DE-MASTER.xml.gz"
+      "canonical_id": "PlutoTV.de.5dc280c9aa218c0009724b4b",
+      "owner": "DE-PLUTO.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -10804,8 +10910,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "PlutoTVHorror.de@DACH",
-      "canonical_id": "PlutoTVHorror.de@DACH",
-      "owner": "DE-MASTER.xml.gz"
+      "canonical_id": "PlutoTV.de.62f4f4b88157cf00075c22db",
+      "owner": "DE-PLUTO.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -10864,8 +10970,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "PlutoTVSanfteBeruhrungen.de@DACH",
-      "canonical_id": "PlutoTVSanfteBeruhrungen.de@DACH",
-      "owner": "DE-MASTER.xml.gz"
+      "canonical_id": "PlutoTV.de.67d983d6a1609bdb523f5f9b",
+      "owner": "DE-PLUTO.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -12070,8 +12176,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "SkySportBundesliga4.de@HD",
-      "canonical_id": "SkySportBundesliga5.de@SD",
-      "owner": "DE-MAGENTA.xml.gz"
+      "canonical_id": "SkySportBundesliga4.de@HD",
+      "owner": "DE-MASTER.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -12082,8 +12188,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "SkySportBundesliga5.de@HD",
-      "canonical_id": "SkySportBundesliga6.de@SD",
-      "owner": "DE-MAGENTA.xml.gz"
+      "canonical_id": "SkySportBundesliga5.de@HD",
+      "owner": "DE-MASTER.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -12094,8 +12200,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "SkySportBundesliga6.de@HD",
-      "canonical_id": "SkySportBundesliga7.de@SD",
-      "owner": "DE-MAGENTA.xml.gz"
+      "canonical_id": "SkySportBundesliga6.de@HD",
+      "owner": "DE-MASTER.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -12106,8 +12212,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "SkySportBundesliga7.de@HD",
-      "canonical_id": "SkySportBundesliga8.de@SD",
-      "owner": "DE-MAGENTA.xml.gz"
+      "canonical_id": "SkySportBundesliga7.de@HD",
+      "owner": "DE-MASTER.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -12946,8 +13052,8 @@
     {
       "source_file": "DE-MASTER.xml.gz",
       "source_id": "VOX.de@HD",
-      "canonical_id": "VOX.de@HD",
-      "owner": "DE-MASTER.xml.gz"
+      "canonical_id": "VOX.de@SD",
+      "owner": "DE-MAGENTA.xml.gz"
     },
     {
       "source_file": "DE-MASTER.xml.gz",
@@ -16341,6 +16447,12 @@
     },
     {
       "source_file": "DE-SAMSUNG.xml.gz",
+      "source_id": "SamsungTVPlus.de.DE2000007B5",
+      "canonical_id": "SamsungTVPlus.de.DE2000007B5",
+      "owner": "DE-SAMSUNG.xml.gz"
+    },
+    {
+      "source_file": "DE-SAMSUNG.xml.gz",
       "source_id": "SamsungTVPlus.de.DE200003PX",
       "canonical_id": "SamsungTVPlus.de.DE200003PX",
       "owner": "DE-SAMSUNG.xml.gz"
@@ -16660,8 +16772,8 @@
     {
       "source_file": "DE-SAMSUNG.xml.gz",
       "source_id": "SamsungTVPlus.de.DE400010IF",
-      "canonical_id": "ServusTV.at@SD",
-      "owner": "DE-MAGENTA.xml.gz"
+      "canonical_id": "SamsungTVPlus.de.DE400010IF",
+      "owner": "DE-SAMSUNG.xml.gz"
     },
     {
       "source_file": "DE-SAMSUNG.xml.gz",
@@ -17164,8 +17276,8 @@
     {
       "source_file": "DE-SAMSUNG.xml.gz",
       "source_id": "SamsungTVPlus.de.DEBC4700004VZ",
-      "canonical_id": "LoveThePlanet.es@DE",
-      "owner": "DE-MASTER.xml.gz"
+      "canonical_id": "SamsungTVPlus.de.DEBC4700004VZ",
+      "owner": "DE-SAMSUNG.xml.gz"
     },
     {
       "source_file": "DE-SAMSUNG.xml.gz",
@@ -17522,7 +17634,7 @@
     {
       "canonical_id": "AlexBerlin.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 57
+      "programmes": 124
     },
     {
       "canonical_id": "AllgauTV.de@SD",
@@ -17532,7 +17644,7 @@
     {
       "canonical_id": "AlpenlandTV.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 169
+      "programmes": 170
     },
     {
       "canonical_id": "AltenburgTV.de@SD",
@@ -17567,12 +17679,12 @@
     {
       "canonical_id": "AragonTVInternacional.es@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 164
+      "programmes": 186
     },
     {
       "canonical_id": "ArcadiaTV.li@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 572
+      "programmes": 570
     },
     {
       "canonical_id": "ArirangWorld.kr@SD",
@@ -17592,7 +17704,7 @@
     {
       "canonical_id": "AuftankenTV.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 257
+      "programmes": 258
     },
     {
       "canonical_id": "AugsburgTV.de@SD",
@@ -17607,7 +17719,7 @@
     {
       "canonical_id": "BBCFour.uk@UK",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 35
+      "programmes": 38
     },
     {
       "canonical_id": "BBCNews.uk@Europe",
@@ -17617,7 +17729,7 @@
     {
       "canonical_id": "BBCOne.uk@London",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 77
+      "programmes": 100
     },
     {
       "canonical_id": "BBCTravel.us@Germany",
@@ -17627,7 +17739,7 @@
     {
       "canonical_id": "BBCTwo.uk@England",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 69
+      "programmes": 89
     },
     {
       "canonical_id": "BRFernsehen.de@Nord",
@@ -17677,7 +17789,7 @@
     {
       "canonical_id": "BeverlyHills90210.us@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 9
+      "programmes": 17
     },
     {
       "canonical_id": "BeyondBeliefFactorFiction.us",
@@ -17702,7 +17814,7 @@
     {
       "canonical_id": "BlueAction.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 92
+      "programmes": 94
     },
     {
       "canonical_id": "BlueHustler.nl@SD",
@@ -17712,7 +17824,7 @@
     {
       "canonical_id": "BlueRetro.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 83
+      "programmes": 85
     },
     {
       "canonical_id": "BlueSport1.ch@SD",
@@ -17722,7 +17834,7 @@
     {
       "canonical_id": "BlueSport2.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 110
+      "programmes": 111
     },
     {
       "canonical_id": "BlueStars.ch@SD",
@@ -17757,7 +17869,7 @@
     {
       "canonical_id": "Boomerang.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 839
+      "programmes": 841
     },
     {
       "canonical_id": "Boomerang.fr@SD",
@@ -17765,14 +17877,14 @@
       "programmes": 445
     },
     {
-      "canonical_id": "CBSNews247.us@SD",
-      "owner": "DE-MASTER.xml.gz",
-      "programmes": 7
+      "canonical_id": "PlutoTV.de.62441d6ded1827000763dcda",
+      "owner": "DE-PLUTO.xml.gz",
+      "programmes": 41
     },
     {
       "canonical_id": "CCPlutoTV.de@DACH",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 29
     },
     {
       "canonical_id": "CGTN.cn@SD",
@@ -17887,7 +17999,7 @@
     {
       "canonical_id": "CartoonNetworkCEE.uk@Germany",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 800
+      "programmes": 802
     },
     {
       "canonical_id": "CartoonNetworkCEE.uk@Romania",
@@ -17897,7 +18009,7 @@
     {
       "canonical_id": "CartoonNetworkCEE.uk@Russia",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 762
+      "programmes": 763
     },
     {
       "canonical_id": "CartoonitoCEE.uk@Germany",
@@ -17907,7 +18019,7 @@
     {
       "canonical_id": "CartoonitoCEE.uk@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 198
+      "programmes": 188
     },
     {
       "canonical_id": "CartoonitoMENA.uk@SD",
@@ -17922,7 +18034,7 @@
     {
       "canonical_id": "PlutoTV.de.60afbad343e3840007164348",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 67
+      "programmes": 66
     },
     {
       "canonical_id": "PlutoTV.de.611e7f224676bf00076a4d8d",
@@ -17947,7 +18059,7 @@
     {
       "canonical_id": "CinemaPlus.co@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 46
+      "programmes": 58
     },
     {
       "canonical_id": "ClassTVModa.it@SD",
@@ -17987,7 +18099,7 @@
     {
       "canonical_id": "ComedyCentral.de@Plus1",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 431
+      "programmes": 434
     },
     {
       "canonical_id": "ComedyCentral.de@SD",
@@ -18037,7 +18149,7 @@
     {
       "canonical_id": "DAZN1.uk@GermanyHD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 71
+      "programmes": 89
     },
     {
       "canonical_id": "DAZN1.uk@Portugal",
@@ -18047,7 +18159,7 @@
     {
       "canonical_id": "DAZN1.uk@UKHD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 87
+      "programmes": 82
     },
     {
       "canonical_id": "DAZN2.uk@Belgium",
@@ -18057,7 +18169,7 @@
     {
       "canonical_id": "DAZN2.uk@GermanyHD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 73
+      "programmes": 84
     },
     {
       "canonical_id": "DAZN2.uk@Portugal",
@@ -18067,7 +18179,7 @@
     {
       "canonical_id": "DAZNDartsxPlutoTV.de@DACH",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "DAZNFAST.de@HD",
@@ -18077,17 +18189,17 @@
     {
       "canonical_id": "PlutoTV.de.64afe50c5dc16600087f3227",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 38
+      "programmes": 35
     },
     {
-      "canonical_id": "ServusTV.at@SD",
-      "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 197
+      "canonical_id": "DF1.de@SD",
+      "owner": "DE-MASTER.xml.gz",
+      "programmes": 196
     },
     {
       "canonical_id": "DFBTV.de@HD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 161
+      "programmes": 165
     },
     {
       "canonical_id": "DMAX.de@HD",
@@ -18122,12 +18234,12 @@
     {
       "canonical_id": "DR1.dk@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 93
+      "programmes": 122
     },
     {
       "canonical_id": "DR2.dk@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 72
+      "programmes": 88
     },
     {
       "canonical_id": "DW.de@English",
@@ -18147,7 +18259,7 @@
     {
       "canonical_id": "DasErste.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 242
+      "programmes": 244
     },
     {
       "canonical_id": "DeluxeDance.de@SD",
@@ -18207,7 +18319,7 @@
     {
       "canonical_id": "EuroStar.tr@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 79
+      "programmes": 78
     },
     {
       "canonical_id": "Eurochannel.uk@SD",
@@ -18242,12 +18354,12 @@
     {
       "canonical_id": "Eurosport1.fr@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 102
+      "programmes": 109
     },
     {
       "canonical_id": "Eurosport1.fr@GermanyHD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 102
+      "programmes": 109
     },
     {
       "canonical_id": "Eurosport1.fr@Italy",
@@ -18272,7 +18384,7 @@
     {
       "canonical_id": "Eurosport1.fr@Spain",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 103
+      "programmes": 101
     },
     {
       "canonical_id": "Eurosport2.fr@France",
@@ -18292,7 +18404,7 @@
     {
       "canonical_id": "Eurosport2.fr@Netherlands",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 149
+      "programmes": 144
     },
     {
       "canonical_id": "Eurosport2.fr@Romania",
@@ -18302,12 +18414,12 @@
     {
       "canonical_id": "Eurosport2.fr@Russia",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 135
+      "programmes": 136
     },
     {
       "canonical_id": "Eurosport2.fr@Spain",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 117
+      "programmes": 114
     },
     {
       "canonical_id": "FIFAPlus.uk",
@@ -18352,12 +18464,12 @@
     {
       "canonical_id": "FailArmy.us@Brazil",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 20
+      "programmes": 28
     },
     {
       "canonical_id": "FailArmy.us@France",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 22
+      "programmes": 28
     },
     {
       "canonical_id": "FailArmy.us@Italy",
@@ -18407,7 +18519,7 @@
     {
       "canonical_id": "FolxMusicTelevision.de@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 204
+      "programmes": 205
     },
     {
       "canonical_id": "France24.fr@English",
@@ -18477,7 +18589,7 @@
     {
       "canonical_id": "GuteLauneTV.de@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 35
+      "programmes": 41
     },
     {
       "canonical_id": "HGTV.de@HD",
@@ -18577,7 +18689,7 @@
     {
       "canonical_id": "HorseCountryTV.uk@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 153
+      "programmes": 135
     },
     {
       "canonical_id": "IMEARTH.fr@SD",
@@ -18657,7 +18769,7 @@
     {
       "canonical_id": "Kanal9.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 175
+      "programmes": 176
     },
     {
       "canonical_id": "KiKA.de@HD",
@@ -18737,7 +18849,7 @@
     {
       "canonical_id": "MLBNetwork.us@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 43
+      "programmes": 38
     },
     {
       "canonical_id": "MST3K.us@US",
@@ -18752,7 +18864,7 @@
     {
       "canonical_id": "MTV.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 259
+      "programmes": 263
     },
     {
       "canonical_id": "MTV.fr@SD",
@@ -18762,12 +18874,12 @@
     {
       "canonical_id": "MTVCatfishTVShow.us@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 29
     },
     {
       "canonical_id": "MTVDating.us@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 15
+      "programmes": 30
     },
     {
       "canonical_id": "MTVGlobal.uk@SD",
@@ -18782,17 +18894,17 @@
     {
       "canonical_id": "MTVRealities.us@Spain",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 10
+      "programmes": 19
     },
     {
       "canonical_id": "PlutoTV.de.5f9847fd513250000728a9a5",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 63
+      "programmes": 66
     },
     {
       "canonical_id": "MTVTeenMom.us@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 29
     },
     {
       "canonical_id": "MagentaSport.de@SD",
@@ -18952,7 +19064,7 @@
     {
       "canonical_id": "MinecrafTV.us@US",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 6
+      "programmes": 7
     },
     {
       "canonical_id": "PlutoTV.de.634fe5afece2e60007c9d8b8",
@@ -18962,7 +19074,7 @@
     {
       "canonical_id": "MoreThanSportsTV.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 119
+      "programmes": 127
     },
     {
       "canonical_id": "Motorvision.de@SD",
@@ -19077,7 +19189,7 @@
     {
       "canonical_id": "MySportsOne.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 266
+      "programmes": 265
     },
     {
       "canonical_id": "N24Doku.de@HD",
@@ -19092,7 +19204,7 @@
     {
       "canonical_id": "NDRFernsehen.de@Hamburg",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 277
+      "programmes": 273
     },
     {
       "canonical_id": "NDRFernsehen.de@MecklenburgVorpommern",
@@ -19107,12 +19219,12 @@
     {
       "canonical_id": "NDRFernsehen.de@SchleswigHolstein",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 276
+      "programmes": 275
     },
     {
       "canonical_id": "NFLNetwork.us@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 30
+      "programmes": 29
     },
     {
       "canonical_id": "NHKWorldJapan.jp@SD",
@@ -19132,12 +19244,12 @@
     {
       "canonical_id": "Naruto.us@Brazil",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 23
+      "programmes": 32
     },
     {
       "canonical_id": "Naruto.us@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 15
+      "programmes": 30
     },
     {
       "canonical_id": "Naruto.us@US",
@@ -19175,9 +19287,9 @@
       "programmes": 431
     },
     {
-      "canonical_id": "PlutoTV.de.67f3eb1c443f0671bc03ece8",
-      "owner": "DE-PLUTO.xml.gz",
-      "programmes": 76
+      "canonical_id": "NickJr.au@SD",
+      "owner": "DE-MASTER.xml.gz",
+      "programmes": 39
     },
     {
       "canonical_id": "NickJr.de@SD",
@@ -19187,7 +19299,7 @@
     {
       "canonical_id": "NickPlutoTV.us@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 29
     },
     {
       "canonical_id": "NickPlutoTV.us@US",
@@ -19202,7 +19314,7 @@
     {
       "canonical_id": "NickelodeonTeen.fr",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 29
     },
     {
       "canonical_id": "Nicktoons.de@SD",
@@ -19262,12 +19374,12 @@
     {
       "canonical_id": "OK54.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 90
+      "programmes": 98
     },
     {
       "canonical_id": "OKTVLudwigshafen.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 368
+      "programmes": 364
     },
     {
       "canonical_id": "OKTVMainz.de@SD",
@@ -19502,17 +19614,17 @@
     {
       "canonical_id": "PlutoTV.de.65004605110545000842035d",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 22
+      "programmes": 23
     },
     {
       "canonical_id": "PlutoTVAdultAnimation.de@DACH",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 17
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTV.de.5d767ae7b456c8cf265ce922",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 34
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTVAnimals.de@UK",
@@ -19527,22 +19639,22 @@
     {
       "canonical_id": "PlutoTV.de.677e5a3d7bffa6000808dbf2",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 49
+      "programmes": 48
     },
     {
       "canonical_id": "PlutoTVBudTerence.de@FI",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 21
+      "programmes": 22
     },
     {
       "canonical_id": "PlutoTV.de.5e7b6c60fd20c50007910bf5",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 34
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTVCrime.de@UK",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 25
+      "programmes": 27
     },
     {
       "canonical_id": "PlutoTVCrime.de@UKPlus",
@@ -19552,7 +19664,7 @@
     {
       "canonical_id": "PlutoTV.de.6672f49f61a39900089db68e",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 52
+      "programmes": 49
     },
     {
       "canonical_id": "PlutoTV.de.67ebc04855de98dc71428538",
@@ -19560,14 +19672,14 @@
       "programmes": 53
     },
     {
-      "canonical_id": "PlutoTVExplore.de@DACH",
-      "owner": "DE-MASTER.xml.gz",
-      "programmes": 8
+      "canonical_id": "PlutoTV.de.5ad9b8551b95267e225e59c1",
+      "owner": "DE-PLUTO.xml.gz",
+      "programmes": 34
     },
     {
-      "canonical_id": "PlutoTVFood.de@DACH",
-      "owner": "DE-MASTER.xml.gz",
-      "programmes": 9
+      "canonical_id": "PlutoTV.de.5dc280c9aa218c0009724b4b",
+      "owner": "DE-PLUTO.xml.gz",
+      "programmes": 50
     },
     {
       "canonical_id": "PlutoTVFood.de@UK",
@@ -19577,7 +19689,7 @@
     {
       "canonical_id": "PlutoTV.de.664f10c4f9992200084a2f47",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 46
+      "programmes": 45
     },
     {
       "canonical_id": "PlutoTV.de.5d767b1c126c65d0a307355f",
@@ -19585,9 +19697,9 @@
       "programmes": 40
     },
     {
-      "canonical_id": "PlutoTVHorror.de@DACH",
-      "owner": "DE-MASTER.xml.gz",
-      "programmes": 9
+      "canonical_id": "PlutoTV.de.62f4f4b88157cf00075c22db",
+      "owner": "DE-PLUTO.xml.gz",
+      "programmes": 48
     },
     {
       "canonical_id": "PlutoTV.de.67ff7d9c7fc25e0e72451bc9",
@@ -19597,22 +19709,22 @@
     {
       "canonical_id": "PlutoTV.de.66337de656fc840008ff7a65",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 22
+      "programmes": 23
     },
     {
       "canonical_id": "PlutoTV.de.5dde47b63585b500099f74ec",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 22
+      "programmes": 21
     },
     {
       "canonical_id": "PlutoTV.de.5c5c3b948002db3c3e0b262e",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 22
+      "programmes": 21
     },
     {
       "canonical_id": "PlutoTVMovies.de@UK",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 8
+      "programmes": 7
     },
     {
       "canonical_id": "PlutoTV.de.617aad99b68ef100072608cd",
@@ -19622,12 +19734,12 @@
     {
       "canonical_id": "PlutoTV.de.5be1c3f9851dd5632e2c91b2",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 36
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTV.de.5f98487036af340008da1e37",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 36
+      "programmes": 37
     },
     {
       "canonical_id": "PlutoTV.de.64be64445dc166000899ce75",
@@ -19635,14 +19747,14 @@
       "programmes": 31
     },
     {
-      "canonical_id": "PlutoTVSanfteBeruhrungen.de@DACH",
-      "owner": "DE-MASTER.xml.gz",
-      "programmes": 9
+      "canonical_id": "PlutoTV.de.67d983d6a1609bdb523f5f9b",
+      "owner": "DE-PLUTO.xml.gz",
+      "programmes": 52
     },
     {
       "canonical_id": "PlutoTV.de.60ed498c4248a400077c0b9d",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 32
+      "programmes": 31
     },
     {
       "canonical_id": "PlutoTV.de.5d767b4889bca2ce7b73ef2e",
@@ -19662,17 +19774,17 @@
     {
       "canonical_id": "PlutoTVSerie.de@ITPlus",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 40
+      "programmes": 39
     },
     {
       "canonical_id": "PlutoTV.de.5d767ab2b456c8cf265ce921",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 53
+      "programmes": 45
     },
     {
       "canonical_id": "PlutoTVSitcoms.de@UK",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 33
+      "programmes": 32
     },
     {
       "canonical_id": "PlutoTV.de.68ac5543a1ac0c90f2c8943e",
@@ -19682,17 +19794,17 @@
     {
       "canonical_id": "PlutoTV.de.61409f8d6feb30000766b675",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 34
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTVSpace.de@UK",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 26
+      "programmes": 28
     },
     {
       "canonical_id": "PlutoTV.de.6152ee71bf99590007893a11",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 36
+      "programmes": 37
     },
     {
       "canonical_id": "PlutoTV.de.69492467ae33e24d916e56cf",
@@ -19712,7 +19824,7 @@
     {
       "canonical_id": "PlutoTVWestern.de@ES",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 8
+      "programmes": 7
     },
     {
       "canonical_id": "PlutoTVWestern.de@IT",
@@ -19727,7 +19839,7 @@
     {
       "canonical_id": "PlutoTV.de.64526a145a0cd50008632bfa",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 53
+      "programmes": 47
     },
     {
       "canonical_id": "PolarPlus.fr@SD",
@@ -19772,7 +19884,7 @@
     {
       "canonical_id": "ProSiebenSchweiz.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 226
+      "programmes": 228
     },
     {
       "canonical_id": "Puls24.at@HD",
@@ -19782,7 +19894,7 @@
     {
       "canonical_id": "Puls24.at@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 4
+      "programmes": 7
     },
     {
       "canonical_id": "Puls4.at@HD",
@@ -19857,7 +19969,7 @@
     {
       "canonical_id": "RTL.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 157
+      "programmes": 158
     },
     {
       "canonical_id": "RTL.hr@SD",
@@ -19882,7 +19994,7 @@
     {
       "canonical_id": "RTLHessen.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 155
+      "programmes": 158
     },
     {
       "canonical_id": "RTLLiving.de@SD",
@@ -19892,12 +20004,12 @@
     {
       "canonical_id": "RTLNordHamburgSchleswigHolstein.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 155
+      "programmes": 158
     },
     {
       "canonical_id": "RTLNordNiedersachsenBremen.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 155
+      "programmes": 158
     },
     {
       "canonical_id": "RTLPassion.de@SD",
@@ -19912,7 +20024,7 @@
     {
       "canonical_id": "RTLWest.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 155
+      "programmes": 158
     },
     {
       "canonical_id": "RTLZwei.de@HD",
@@ -20052,7 +20164,7 @@
     {
       "canonical_id": "RiffTrax.us@US",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 10
+      "programmes": 8
     },
     {
       "canonical_id": "RomanceTV.de@SD",
@@ -20127,7 +20239,7 @@
     {
       "canonical_id": "SRFernsehen.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 246
+      "programmes": 242
     },
     {
       "canonical_id": "SRFinfo.ch@SD",
@@ -20182,7 +20294,7 @@
     {
       "canonical_id": "SalveTV.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 101
+      "programmes": 461
     },
     {
       "canonical_id": "SanMarinoRTV.sm@SD",
@@ -20223,6 +20335,11 @@
       "canonical_id": "ServusTV.at@HD",
       "owner": "DE-MASTER.xml.gz",
       "programmes": 221
+    },
+    {
+      "canonical_id": "ServusTV.at@SD",
+      "owner": "DE-MAGENTA.xml.gz",
+      "programmes": 197
     },
     {
       "canonical_id": "ShopLC.us@SD",
@@ -20362,12 +20479,12 @@
     {
       "canonical_id": "SkyNews.uk@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 278
+      "programmes": 275
     },
     {
       "canonical_id": "SkyNewsInternational.uk@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 278
+      "programmes": 275
     },
     {
       "canonical_id": "SkyOne.de@HD",
@@ -20497,7 +20614,7 @@
     {
       "canonical_id": "SkySportAustria1.at@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 85
+      "programmes": 111
     },
     {
       "canonical_id": "SkySportAustria2.at@HD",
@@ -20575,9 +20692,24 @@
       "programmes": 21
     },
     {
+      "canonical_id": "SkySportBundesliga4.de@HD",
+      "owner": "DE-MASTER.xml.gz",
+      "programmes": 19
+    },
+    {
+      "canonical_id": "SkySportBundesliga5.de@HD",
+      "owner": "DE-MASTER.xml.gz",
+      "programmes": 19
+    },
+    {
       "canonical_id": "SkySportBundesliga5.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
       "programmes": 19
+    },
+    {
+      "canonical_id": "SkySportBundesliga6.de@HD",
+      "owner": "DE-MASTER.xml.gz",
+      "programmes": 12
     },
     {
       "canonical_id": "SkySportBundesliga6.de@SD",
@@ -20585,12 +20717,12 @@
       "programmes": 19
     },
     {
-      "canonical_id": "SkySportBundesliga7.de@SD",
-      "owner": "DE-MAGENTA.xml.gz",
+      "canonical_id": "SkySportBundesliga7.de@HD",
+      "owner": "DE-MASTER.xml.gz",
       "programmes": 12
     },
     {
-      "canonical_id": "SkySportBundesliga8.de@SD",
+      "canonical_id": "SkySportBundesliga7.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
       "programmes": 12
     },
@@ -20598,6 +20730,11 @@
       "canonical_id": "SkySportBundesliga8.de@HD",
       "owner": "DE-MASTER.xml.gz",
       "programmes": 8
+    },
+    {
+      "canonical_id": "SkySportBundesliga8.de@SD",
+      "owner": "DE-MAGENTA.xml.gz",
+      "programmes": 12
     },
     {
       "canonical_id": "SkySportBundesliga9.de@HD",
@@ -20617,7 +20754,7 @@
     {
       "canonical_id": "SkySportGolf.de@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 92
+      "programmes": 88
     },
     {
       "canonical_id": "SkySportNews.de@SD",
@@ -20642,7 +20779,7 @@
     {
       "canonical_id": "SpongeBobSchwammkopf.us@Germany",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 29
     },
     {
       "canonical_id": "Sport1.de@HD",
@@ -20672,7 +20809,7 @@
     {
       "canonical_id": "SportdigitalFUSSBALL2.de@HD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 89
+      "programmes": 90
     },
     {
       "canonical_id": "Sportitalia.it@SD",
@@ -20697,7 +20834,7 @@
     {
       "canonical_id": "StingrayDJAZZ.ca@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 365
+      "programmes": 323
     },
     {
       "canonical_id": "StingrayFestival4K.ca@SD",
@@ -20982,7 +21119,7 @@
     {
       "canonical_id": "PlutoTV.de.6054a9f4bc8a5f000771504c",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 69
+      "programmes": 70
     },
     {
       "canonical_id": "Tastemade.us@US",
@@ -20992,12 +21129,12 @@
     {
       "canonical_id": "TeenNick.us@East",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 350
+      "programmes": 361
     },
     {
       "canonical_id": "Tele1.ch@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 581
+      "programmes": 584
     },
     {
       "canonical_id": "TeleBarn.ch@SD",
@@ -21087,7 +21224,7 @@
     {
       "canonical_id": "TennisChannel.us@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 15
+      "programmes": 30
     },
     {
       "canonical_id": "TerraMaterWILD.de@German",
@@ -21102,7 +21239,7 @@
     {
       "canonical_id": "TheAsylum.us@US",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 115
+      "programmes": 5
     },
     {
       "canonical_id": "TheGrahamNortonShow.uk@SD",
@@ -21112,7 +21249,7 @@
     {
       "canonical_id": "ThePetCollective.us@Brazil",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 20
+      "programmes": 28
     },
     {
       "canonical_id": "ThePetCollective.us@UK",
@@ -21142,12 +21279,12 @@
     {
       "canonical_id": "TopGear.uk@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 29
     },
     {
       "canonical_id": "PlutoTV.de.5d6792bd6be2998ad0ccce30",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 65
+      "programmes": 64
     },
     {
       "canonical_id": "TraceCaribbean.fr@SD",
@@ -21187,7 +21324,7 @@
     {
       "canonical_id": "Unbeaten.us@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 23
+      "programmes": 20
     },
     {
       "canonical_id": "UniNettunoUniversityTV.it@SD",
@@ -21217,12 +21354,7 @@
     {
       "canonical_id": "VOX.at@HD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 178
-    },
-    {
-      "canonical_id": "VOX.de@HD",
-      "owner": "DE-MASTER.xml.gz",
-      "programmes": 178
+      "programmes": 175
     },
     {
       "canonical_id": "VOX.de@SD",
@@ -21307,7 +21439,7 @@
     {
       "canonical_id": "WELT.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 466
+      "programmes": 467
     },
     {
       "canonical_id": "Waidwerk.de@SD",
@@ -21322,7 +21454,7 @@
     {
       "canonical_id": "WarnerTVComedy.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 414
+      "programmes": 416
     },
     {
       "canonical_id": "WarnerTVFilm.de@HD",
@@ -21342,7 +21474,7 @@
     {
       "canonical_id": "WarnerTVSerie.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 221
+      "programmes": 222
     },
     {
       "canonical_id": "WeltderWunderTV.de@SD",
@@ -21357,17 +21489,17 @@
     {
       "canonical_id": "PlutoTV.de.5ad9b7aae738977e2c312132",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 22
+      "programmes": 21
     },
     {
       "canonical_id": "WorldPokerTour.us@Italy",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 8
+      "programmes": 10
     },
     {
       "canonical_id": "WorldPokerTour.us@Spain",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 18
+      "programmes": 19
     },
     {
       "canonical_id": "WorldPokerTour.us@UK",
@@ -21377,7 +21509,7 @@
     {
       "canonical_id": "WorldPokerTour.us@US",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 14
+      "programmes": 16
     },
     {
       "canonical_id": "WorldofFreesports.de@SD",
@@ -21412,7 +21544,7 @@
     {
       "canonical_id": "YuGiOh.us@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 395
+      "programmes": 169
     },
     {
       "canonical_id": "ZDF.de@SD",
@@ -21537,7 +21669,7 @@
     {
       "canonical_id": "PlutoTV.de.5e8b580a233dc90007f0cb9d",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 68
+      "programmes": 67
     },
     {
       "canonical_id": "kabeleins.de@SD",
@@ -21597,17 +21729,17 @@
     {
       "canonical_id": "oe24TV.at@SD",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 76
+      "programmes": 99
     },
     {
       "canonical_id": "phoenix.de@HD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 181
+      "programmes": 182
     },
     {
       "canonical_id": "rbbFernsehen.de@Berlin",
       "owner": "DE-MASTER.xml.gz",
-      "programmes": 242
+      "programmes": 251
     },
     {
       "canonical_id": "rbbFernsehen.de@Brandenburg",
@@ -21637,37 +21769,37 @@
     {
       "canonical_id": "tagesschau24.de@SD",
       "owner": "DE-MAGENTA.xml.gz",
-      "programmes": 232
+      "programmes": 231
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT1100001B5",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT1100003X6",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT1100004SR",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 10
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT12000011L",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT1400001YL",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 9
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT15000015I",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT1500002N1",
@@ -21682,17 +21814,17 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT19000012X",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT1900003VW",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT2000029T",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT2100002QM",
@@ -21707,12 +21839,12 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT22000019A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT2200004OF",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 18
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT23000017K",
@@ -21722,7 +21854,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT230000238",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT2300003IC",
@@ -21742,7 +21874,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT260000326",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT2600004LH",
@@ -21752,7 +21884,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT26000054S",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT260000634",
@@ -21772,12 +21904,12 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT2800001N5",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT300000183",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT30000053R",
@@ -21792,7 +21924,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT3000009D6",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT300007S8",
@@ -21822,7 +21954,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT32000109U",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 11
+      "programmes": 12
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT3200011S4",
@@ -21832,7 +21964,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT3200012MN",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 10
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT3300001K9",
@@ -21842,7 +21974,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT3300002K2",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 15
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT33000033D",
@@ -21852,7 +21984,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT3400004QH",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT3400006VA",
@@ -21867,7 +21999,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT3700004SR",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT3700005NP",
@@ -21877,17 +22009,17 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT3800001SY",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT400001GG",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT4100001P2",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT4100002MY",
@@ -21902,7 +22034,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT4400002IB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT4400003Z1",
@@ -21917,7 +22049,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT4400005XG",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT4400006FA",
@@ -21932,7 +22064,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT4600002H5",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT48000012I",
@@ -21957,22 +22089,22 @@
     {
       "canonical_id": "SamsungTVPlus.at.AT5100001HE",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT70000595",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT900003TU",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.AT900005FB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 22
+      "programmes": 14
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500413A",
@@ -21982,7 +22114,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500422A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500427A",
@@ -21992,12 +22124,12 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500428A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 11
+      "programmes": 14
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500431A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 14
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500433A",
@@ -22007,22 +22139,22 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500443A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500445A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500451A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500454A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500455A",
@@ -22032,12 +22164,12 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500456A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ0500458A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 24
+      "programmes": 51
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ32000027V",
@@ -22052,7 +22184,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ700002OG",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ7000037N",
@@ -22082,12 +22214,12 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ70000866",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ700009X4",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAJ7000105F",
@@ -22102,12 +22234,12 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAK3504501A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAK3504503A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAK3504505A",
@@ -22117,7 +22249,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAK3504506A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAK3504510A",
@@ -22127,7 +22259,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATAK3504514A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATAK3504517A",
@@ -22142,7 +22274,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBA15000088F",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA1500010H3",
@@ -22162,7 +22294,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBA1500028F9",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 15
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA1500029H6",
@@ -22177,22 +22309,22 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBA3300006WH",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA3300007PT",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA3300008ZT",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA3300009MF",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA3300010PU",
@@ -22207,17 +22339,17 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBA3300021BW",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA3300023X4",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA33000270C",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBA33000280A",
@@ -22237,7 +22369,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBC300000551",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBC3900001W3",
@@ -22247,22 +22379,22 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBC3900002PV",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBC4700001JX",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD1100002TA",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 19
+      "programmes": 20
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD1500003ES",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD190000101",
@@ -22272,7 +22404,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBD2500001A8",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD2600001QK",
@@ -22282,7 +22414,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBD2600009FE",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD2600010EC",
@@ -22297,7 +22429,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBD26000124P",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD2700001KY",
@@ -22307,7 +22439,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBD2700004VR",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD290000127",
@@ -22317,7 +22449,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBD3800001SY",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD390000167",
@@ -22332,7 +22464,7 @@
     {
       "canonical_id": "SamsungTVPlus.at.ATBD5000002B1",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.at.ATBD700001VF",
@@ -22347,17 +22479,17 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH1100002FH",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH1400001FA",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 9
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH20000288",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH2000332L",
@@ -22372,12 +22504,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH220000164",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH2200006VD",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 18
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH2300001O9",
@@ -22387,12 +22519,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH2300002MI",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH23000031M",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH230000401",
@@ -22417,7 +22549,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH2600004R1",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH26000056O",
@@ -22427,7 +22559,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH2600006TR",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH2600007IJ",
@@ -22437,12 +22569,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH28000014U",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH3000001PT",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH3000003NM",
@@ -22462,12 +22594,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH3100001XL",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH3200009XW",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 11
+      "programmes": 12
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH3200010F6",
@@ -22477,7 +22609,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH3200011YH",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 10
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH330000132",
@@ -22492,12 +22624,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH34000014Q",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 10
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH340000286",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH3400004AF",
@@ -22517,7 +22649,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH37000043J",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH37000057T",
@@ -22527,12 +22659,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH3800001TJ",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH3900001DB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH40000020D",
@@ -22542,7 +22674,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH4100001ZY",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH41000023N",
@@ -22557,7 +22689,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH4400002F5",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH4400003WV",
@@ -22587,7 +22719,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH4700001E1",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH4800001LT",
@@ -22607,12 +22739,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH500001V2",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH500002H2",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH500003EH",
@@ -22622,22 +22754,22 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CH5100001XI",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH700003RV",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH900001R9",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 22
+      "programmes": 14
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CH900002UF",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500413A",
@@ -22647,7 +22779,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500422A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500427A",
@@ -22662,17 +22794,17 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500443A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500445A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500455A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500456A",
@@ -22682,12 +22814,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500457A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ0500459A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 24
+      "programmes": 51
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ32000026J",
@@ -22707,7 +22839,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ700002UB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ700003CV",
@@ -22737,12 +22869,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ7000084D",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ700009UV",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAJ700010NR",
@@ -22757,12 +22889,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHAK3504501A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAK3504503A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAK3504505A",
@@ -22777,7 +22909,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHAK3504514A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHAK3504517A",
@@ -22807,7 +22939,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA1500028KP",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 15
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA1500029TL",
@@ -22822,12 +22954,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300008LD",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 11
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300010UC",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300011A6",
@@ -22837,7 +22969,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300016BA",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300018TD",
@@ -22847,12 +22979,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300023SN",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300026CA",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBA3300028G3",
@@ -22877,7 +23009,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBB3900007I2",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBB46000021V",
@@ -22887,7 +23019,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBB49000023B",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC3500001NJ",
@@ -22897,7 +23029,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC3500004YJ",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC40000011Y",
@@ -22907,17 +23039,17 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC4000003K9",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC40000040J",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC4000005PW",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC4000006ZD",
@@ -22927,22 +23059,22 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC800001N2",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC800003LH",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC80000437",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBC800006EP",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD1100003CW",
@@ -22952,7 +23084,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD1400001NP",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD1400002AK",
@@ -22972,17 +23104,17 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD200003G1",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 14
+      "programmes": 13
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD200004J8",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD2500001SY",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD26000017A",
@@ -22992,7 +23124,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD2600011YG",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD2600012Y6",
@@ -23007,12 +23139,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD2600014C0",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD27000011N",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD2700002B7",
@@ -23027,12 +23159,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD3700002F2",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 10
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD38000019N",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD39000015L",
@@ -23042,12 +23174,12 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD4700001DY",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD5000001T0",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD5000002CB",
@@ -23062,7 +23194,7 @@
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD600003EI",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.ch.CHBD800001D0",
@@ -23082,22 +23214,22 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE1100001CQ",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE1100003YR",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE1200001JW",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE1300001XL",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE1400001OB",
@@ -23107,22 +23239,22 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE1400002W0",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 9
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE1400003DP",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 22
+      "programmes": 14
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE16000042J",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE1600005LU",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE160000644",
@@ -23132,22 +23264,27 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE17000032I",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE1900001NT",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE2000004BG",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
+    },
+    {
+      "canonical_id": "SamsungTVPlus.de.DE2000007B5",
+      "owner": "DE-SAMSUNG.xml.gz",
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE200003PX",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE200044MH",
@@ -23157,7 +23294,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE21000013K",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE21000031Z",
@@ -23167,12 +23304,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE22000012Y",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE2200005GX",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 18
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE23000015Y",
@@ -23182,7 +23319,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE2300002KX",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE2400001DK",
@@ -23197,7 +23334,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE2500001DO",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE2600003TR",
@@ -23212,7 +23349,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE2600005XA",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE2600006H2",
@@ -23232,22 +23369,22 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE26000096S",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE2800002LK",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE2900003ED",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE30000067I",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3000008RT",
@@ -23272,7 +23409,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE300003AV",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE30000489",
@@ -23282,7 +23419,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE300005NB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 11
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE300020D3",
@@ -23297,22 +23434,22 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE310000218",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3200001RI",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE32000079E",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 9
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3200015MJ",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 11
+      "programmes": 12
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3200016QF",
@@ -23322,7 +23459,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE32000175T",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 10
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE33000013J",
@@ -23342,12 +23479,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE3400001N1",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 10
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3400003PW",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3400005QJ",
@@ -23362,12 +23499,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE3700001F7",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3700006DB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3700007RY",
@@ -23382,17 +23519,17 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE3800003CU",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3900001WX",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3900002R1",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE3900004ZH",
@@ -23410,6 +23547,11 @@
       "programmes": 7
     },
     {
+      "canonical_id": "SamsungTVPlus.de.DE400010IF",
+      "owner": "DE-SAMSUNG.xml.gz",
+      "programmes": 6
+    },
+    {
       "canonical_id": "SamsungTVPlus.de.DE400011F2",
       "owner": "DE-SAMSUNG.xml.gz",
       "programmes": 6
@@ -23417,12 +23559,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE400012YD",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE4100001GN",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE4100002KC",
@@ -23432,7 +23574,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE4300001HK",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE4300003MR",
@@ -23447,7 +23589,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE4400002AE",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE4400003R3",
@@ -23497,7 +23639,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE5100001TC",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.de.DE700001BN",
@@ -23507,7 +23649,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DE7000038K",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAH3904006A",
@@ -23517,12 +23659,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ0500419A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ0500422A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 11
+      "programmes": 14
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ0500423A",
@@ -23532,7 +23674,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ0500428A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 13
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ0500429A",
@@ -23542,12 +23684,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ2900001NG",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ2900003CN",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ32000012H",
@@ -23577,7 +23719,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ7000033P",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 8
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ700004BT",
@@ -23602,12 +23744,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ700008WL",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ7000096L",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAJ7000105I",
@@ -23617,22 +23759,22 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAK0500439A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAK0500441A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAK0500445A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAK0500448A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAK0500449A",
@@ -23642,12 +23784,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAK0500450A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAK0500452A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 24
+      "programmes": 51
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAK3504500A",
@@ -23667,7 +23809,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAK3504506A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEAK3504508A",
@@ -23677,12 +23819,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEAK3504517A",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA1500009ZY",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA1500011RJ",
@@ -23702,7 +23844,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBA15000298V",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 9
+      "programmes": 15
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA150003050",
@@ -23712,7 +23854,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBA2200007V6",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA2200008NL",
@@ -23722,17 +23864,17 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300001L9",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 6
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA33000038I",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300014CV",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300016EV",
@@ -23742,7 +23884,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300019EB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300027ZJ",
@@ -23752,22 +23894,22 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300030O1",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300032UV",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300034HH",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300038NO",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBA3300039TT",
@@ -23802,7 +23944,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBC2300001EU",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBC3000003IG",
@@ -23812,15 +23954,20 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBC35000020P",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 3
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBC470000128",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBC4700002Z2",
+      "owner": "DE-SAMSUNG.xml.gz",
+      "programmes": 3
+    },
+    {
+      "canonical_id": "SamsungTVPlus.de.DEBC4700004VZ",
       "owner": "DE-SAMSUNG.xml.gz",
       "programmes": 5
     },
@@ -23837,12 +23984,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBD11000019M",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD1100002II",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 19
+      "programmes": 20
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD19000012M",
@@ -23852,17 +23999,17 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBD1900002CB",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 6
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD2400001PC",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 12
+      "programmes": 10
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD26000034M",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 7
+      "programmes": 11
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD2600004U7",
@@ -23877,7 +24024,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBD260000692",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 4
+      "programmes": 5
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD2700001ID",
@@ -23887,7 +24034,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBD2700003W5",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 5
+      "programmes": 4
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD29000013S",
@@ -23902,7 +24049,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBD3800001QD",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 2
+      "programmes": 1
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD390000181",
@@ -23917,7 +24064,7 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBD4700001UN",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 3
+      "programmes": 2
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD4900001QV",
@@ -23932,12 +24079,12 @@
     {
       "canonical_id": "SamsungTVPlus.de.DEBD5000002EW",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 8
+      "programmes": 7
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD5100001XP",
       "owner": "DE-SAMSUNG.xml.gz",
-      "programmes": 42
+      "programmes": 47
     },
     {
       "canonical_id": "SamsungTVPlus.de.DEBD700001C5",
@@ -23950,11 +24097,6 @@
       "programmes": 6
     },
     {
-      "canonical_id": "PlutoTV.de.5ad9b8551b95267e225e59c1",
-      "owner": "DE-PLUTO.xml.gz",
-      "programmes": 23
-    },
-    {
       "canonical_id": "PlutoTV.de.5caf330ea5068259a32320fd",
       "owner": "DE-PLUTO.xml.gz",
       "programmes": 60
@@ -23962,12 +24104,12 @@
     {
       "canonical_id": "PlutoTV.de.5cb5cfe5caf83414128f209e",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 29
+      "programmes": 28
     },
     {
       "canonical_id": "PlutoTV.de.5cb5d043a461406ffe3fb2de",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 38
+      "programmes": 37
     },
     {
       "canonical_id": "PlutoTV.de.5cd149f021cb6c55e258bbe8",
@@ -23995,19 +24137,14 @@
       "programmes": 59
     },
     {
-      "canonical_id": "PlutoTV.de.5dc280c9aa218c0009724b4b",
-      "owner": "DE-PLUTO.xml.gz",
-      "programmes": 47
-    },
-    {
       "canonical_id": "PlutoTV.de.5dc287ce3086a20009f5024c",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 21
+      "programmes": 18
     },
     {
       "canonical_id": "PlutoTV.de.5ddbf866b1862a0009a0648e",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 37
+      "programmes": 36
     },
     {
       "canonical_id": "PlutoTV.de.5e7cb84a172a0f0007da69e4",
@@ -24022,37 +24159,37 @@
     {
       "canonical_id": "PlutoTV.de.5f0d668b872e4400073acc68",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 38
+      "programmes": 59
     },
     {
       "canonical_id": "PlutoTV.de.5f760c3d41aa2d0007bfde19",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 50
+      "programmes": 51
     },
     {
       "canonical_id": "PlutoTV.de.60080e8a4bf36000076a81b1",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 33
+      "programmes": 32
     },
     {
       "canonical_id": "PlutoTV.de.60afb576053df900076fa2f0",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 37
+      "programmes": 32
     },
     {
       "canonical_id": "PlutoTV.de.60e4519e6873180007d3cddb",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 38
+      "programmes": 59
     },
     {
       "canonical_id": "PlutoTV.de.615c1e5ce3039400070a0547",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 22
+      "programmes": 19
     },
     {
       "canonical_id": "PlutoTV.de.61b33085897b9d000702b72e",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 38
+      "programmes": 59
     },
     {
       "canonical_id": "PlutoTV.de.622f40c901d4b70007ad7609",
@@ -24062,7 +24199,7 @@
     {
       "canonical_id": "PlutoTV.de.622f487722d9d400075f74dd",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 36
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTV.de.622f6e1e2792150007e0b2ff",
@@ -24072,17 +24209,12 @@
     {
       "canonical_id": "PlutoTV.de.622f6faf65be650007f57aab",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 61
-    },
-    {
-      "canonical_id": "PlutoTV.de.62441d6ded1827000763dcda",
-      "owner": "DE-PLUTO.xml.gz",
-      "programmes": 29
+      "programmes": 62
     },
     {
       "canonical_id": "PlutoTV.de.6270ea4345f5bc0007823048",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 63
+      "programmes": 62
     },
     {
       "canonical_id": "PlutoTV.de.62a0b2aff4cf470007e47e29",
@@ -24097,7 +24229,7 @@
     {
       "canonical_id": "PlutoTV.de.62cebd7302478b00073a6b71",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 37
+      "programmes": 36
     },
     {
       "canonical_id": "PlutoTV.de.62cebf042ffc6d0007c4e59a",
@@ -24105,19 +24237,14 @@
       "programmes": 66
     },
     {
-      "canonical_id": "PlutoTV.de.62f4f4b88157cf00075c22db",
-      "owner": "DE-PLUTO.xml.gz",
-      "programmes": 34
-    },
-    {
       "canonical_id": "PlutoTV.de.630348a54c48ce00077eb6c7",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 66
+      "programmes": 67
     },
     {
       "canonical_id": "PlutoTV.de.6305ca798bd95300072d2f93",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 27
+      "programmes": 26
     },
     {
       "canonical_id": "PlutoTV.de.638f2983dcd9100008c2374d",
@@ -24142,7 +24269,7 @@
     {
       "canonical_id": "PlutoTV.de.642d4493aa2d690008f0a03f",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 64
+      "programmes": 65
     },
     {
       "canonical_id": "PlutoTV.de.642d7e029189ce0008958af5",
@@ -24172,7 +24299,7 @@
     {
       "canonical_id": "PlutoTV.de.646b1438e94c3800082a8cff",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 65
+      "programmes": 64
     },
     {
       "canonical_id": "PlutoTV.de.646b14747cb4b1000875724d",
@@ -24187,12 +24314,12 @@
     {
       "canonical_id": "PlutoTV.de.646b14d0e1979c0008915a09",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 65
+      "programmes": 55
     },
     {
       "canonical_id": "PlutoTV.de.646b150a15939400089e2702",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 69
+      "programmes": 59
     },
     {
       "canonical_id": "PlutoTV.de.64b67f0424ade50008a3be17",
@@ -24207,12 +24334,12 @@
     {
       "canonical_id": "PlutoTV.de.64be7398e4391c0008cdedfe",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 16
+      "programmes": 22
     },
     {
       "canonical_id": "PlutoTV.de.64be745340962900080b55e7",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 37
+      "programmes": 36
     },
     {
       "canonical_id": "PlutoTV.de.64c109735dc1660008a4a2dc",
@@ -24227,12 +24354,12 @@
     {
       "canonical_id": "PlutoTV.de.650adc3198020f000862eed4",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 64
+      "programmes": 63
     },
     {
       "canonical_id": "PlutoTV.de.65253d66c52b3600083d8dd2",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 34
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTV.de.655ca3d1fbc15b00081f1186",
@@ -24272,7 +24399,7 @@
     {
       "canonical_id": "PlutoTV.de.65dde5848145cb00083277f6",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 32
+      "programmes": 27
     },
     {
       "canonical_id": "PlutoTV.de.65dde5ef28730900089af7cf",
@@ -24282,7 +24409,7 @@
     {
       "canonical_id": "PlutoTV.de.65dde626ec9fda0008b3dc89",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 32
+      "programmes": 31
     },
     {
       "canonical_id": "PlutoTV.de.660bfc032433010008def35a",
@@ -24297,7 +24424,7 @@
     {
       "canonical_id": "PlutoTV.de.66337e6ba0a74e000889563b",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 33
+      "programmes": 34
     },
     {
       "canonical_id": "PlutoTV.de.66337ea1307fa300082c28a0",
@@ -24312,12 +24439,12 @@
     {
       "canonical_id": "PlutoTV.de.663a15d7cb3ea10008edac88",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 24
+      "programmes": 26
     },
     {
       "canonical_id": "PlutoTV.de.663a163f8ea5560008a3f234",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 41
+      "programmes": 40
     },
     {
       "canonical_id": "PlutoTV.de.663e09b341af640008c1b68c",
@@ -24327,7 +24454,7 @@
     {
       "canonical_id": "PlutoTV.de.663e09e4b18d700008e48dcf",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 35
+      "programmes": 36
     },
     {
       "canonical_id": "PlutoTV.de.666fe4768768aa0008c31ddf",
@@ -24347,7 +24474,7 @@
     {
       "canonical_id": "PlutoTV.de.66a244d5cd0d3100083b1e47",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 39
+      "programmes": 38
     },
     {
       "canonical_id": "PlutoTV.de.66c45b1803e3b20008d8c200",
@@ -24357,7 +24484,7 @@
     {
       "canonical_id": "PlutoTV.de.66c6fc06489bab0008b6f9da",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 41
+      "programmes": 62
     },
     {
       "canonical_id": "PlutoTV.de.66c6fcfc6838ee00085beb1a",
@@ -24377,7 +24504,7 @@
     {
       "canonical_id": "PlutoTV.de.677fb078a4af36ad50111032",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 37
+      "programmes": 36
     },
     {
       "canonical_id": "PlutoTV.de.67a324d221af380008105d6f",
@@ -24387,12 +24514,7 @@
     {
       "canonical_id": "PlutoTV.de.67b481cc1a5ca760801c6c5e",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 13
-    },
-    {
-      "canonical_id": "PlutoTV.de.67d983d6a1609bdb523f5f9b",
-      "owner": "DE-PLUTO.xml.gz",
-      "programmes": 35
+      "programmes": 24
     },
     {
       "canonical_id": "PlutoTV.de.67d984c989788ef7f058b084",
@@ -24402,17 +24524,22 @@
     {
       "canonical_id": "PlutoTV.de.67dc21ce5a15c0759a07ee19",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 37
+      "programmes": 36
     },
     {
       "canonical_id": "PlutoTV.de.67ebbdced2832b463faa1e79",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 36
+      "programmes": 37
     },
     {
       "canonical_id": "PlutoTV.de.67ed0c86f7c5d70b90889a51",
       "owner": "DE-PLUTO.xml.gz",
       "programmes": 37
+    },
+    {
+      "canonical_id": "PlutoTV.de.67f3eb1c443f0671bc03ece8",
+      "owner": "DE-PLUTO.xml.gz",
+      "programmes": 64
     },
     {
       "canonical_id": "PlutoTV.de.67f3eb800a1beb98767ca748",
@@ -24427,7 +24554,7 @@
     {
       "canonical_id": "PlutoTV.de.67ff7dd84906b1acfad97330",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 74
+      "programmes": 73
     },
     {
       "canonical_id": "PlutoTV.de.6824539e1295f98347e95242",
@@ -24437,12 +24564,12 @@
     {
       "canonical_id": "PlutoTV.de.684ac10236c9361b1977f7bc",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 28
+      "programmes": 27
     },
     {
       "canonical_id": "PlutoTV.de.685136fb33a52de120bbb086",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 40
+      "programmes": 42
     },
     {
       "canonical_id": "PlutoTV.de.68590366010ddd78ef837d29",
@@ -24452,12 +24579,12 @@
     {
       "canonical_id": "PlutoTV.de.685aaec481c345899e4458bb",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 55
+      "programmes": 53
     },
     {
       "canonical_id": "PlutoTV.de.6864e8f264d94c1425fb4563",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 31
+      "programmes": 28
     },
     {
       "canonical_id": "PlutoTV.de.6866525c8a412a0e95c438b4",
@@ -24467,7 +24594,7 @@
     {
       "canonical_id": "PlutoTV.de.686cfef52704ca31d85c4bf1",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 54
+      "programmes": 57
     },
     {
       "canonical_id": "PlutoTV.de.686cff3224918d4300fa542b",
@@ -24477,12 +24604,12 @@
     {
       "canonical_id": "PlutoTV.de.686cffbf3ffa5e0c91cdcfb3",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 36
+      "programmes": 35
     },
     {
       "canonical_id": "PlutoTV.de.686d004094a028da3aac8cb0",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 60
+      "programmes": 50
     },
     {
       "canonical_id": "PlutoTV.de.6870c9333ffa5e0c914e9205",
@@ -24497,22 +24624,22 @@
     {
       "canonical_id": "PlutoTV.de.688735087b2cf33d01a2d411",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 37
+      "programmes": 36
     },
     {
       "canonical_id": "PlutoTV.de.68ad90673efb41cd97c95825",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 40
+      "programmes": 38
     },
     {
       "canonical_id": "PlutoTV.de.68d27437e6767bdeb23f0336",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 57
+      "programmes": 49
     },
     {
       "canonical_id": "PlutoTV.de.68d2759a59fd82da3226492d",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 49
+      "programmes": 48
     },
     {
       "canonical_id": "PlutoTV.de.68d276ce59fd82da32267d0d",
@@ -24537,7 +24664,7 @@
     {
       "canonical_id": "PlutoTV.de.691b2b690d121b44ad4a53ef",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 33
+      "programmes": 31
     },
     {
       "canonical_id": "PlutoTV.de.69776ce979545c21a1220bff",
@@ -24552,7 +24679,7 @@
     {
       "canonical_id": "PlutoTV.de.697a0577f9c3aa5a215a4ef8",
       "owner": "DE-PLUTO.xml.gz",
-      "programmes": 74
+      "programmes": 73
     },
     {
       "canonical_id": "PlutoTV.de.6989b64839dd847194cadcd7",
@@ -24602,48 +24729,48 @@
     {
       "canonical_id": "AmazonPrime.de.21-jump-street",
       "owner": "DE-AMAZON.xml.gz",
-      "programmes": 36
+      "programmes": 35
     }
   ],
   "outputs": {
     "DE-MASTER.xml.gz": {
-      "channels": 864,
-      "programmes": 142643
+      "channels": 868,
+      "programmes": 143352
     },
     "DE-MAGENTA.xml.gz": {
       "channels": 267,
-      "programmes": 55925
+      "programmes": 56347
     },
     "DE-SAMSUNG.xml.gz": {
-      "channels": 462,
-      "programmes": 2899
+      "channels": 465,
+      "programmes": 2976
     },
     "DE-PLUTO.xml.gz": {
       "channels": 175,
-      "programmes": 7988
+      "programmes": 8045
     },
     "DE-AMAZON.xml.gz": {
       "channels": 1,
-      "programmes": 36
+      "programmes": 35
     }
   },
   "input_sha256": {
-    "DE-MASTER.xml.gz": "33c751876e319f404e9ac05f95d4e4ef21483248729e0dd00ff43378f0bcc024",
-    "DE-MAGENTA.xml.gz": "af3364a5945f853e217e2ca299a24583771b9e8b580469edf3662d71254fe90a",
-    "DE-SAMSUNG.xml.gz": "9ace0e6520e9a635d164a7c9c46d0ab7ea66679d03284a848ee8dda496850744",
-    "DE-PLUTO.xml.gz": "75b9ec4b6a35e63145d3e4f89cbc4f6a7f0725811d35202f48d9e14060e72f52",
-    "DE-AMAZON.xml.gz": "ca7333b592288fd800fc4f1cb3721164564be1b43b2ab224123ee99a57ab1d57"
+    "DE-MASTER.xml.gz": "8087263db27b60b8b05b38ea81473d52b0d939f78d942b88f1f4a4717bb90a5f",
+    "DE-MAGENTA.xml.gz": "7fd55fb77ae1c086fb9caffa0f805a07552b1cc135f92da0859a56564191ccfb",
+    "DE-SAMSUNG.xml.gz": "0076c42bf681b7301da7261fe894749f72cb10c425ace8448e90e995450f1440",
+    "DE-PLUTO.xml.gz": "4354f28e707014d5ec93f8d666c085e00bb3de5ed26b70db4b9ffc92c6a6ed1f",
+    "DE-AMAZON.xml.gz": "f4bf7124c724069df9e7014b0012a9db479eae500806c50a338d5686b9d9e575"
   },
   "output_sha256": {
-    "DE-MASTER.xml.gz": "bb89051cb7d446a5e2bdd61472ae84d6ccb23e97e8859fb02f3e525ad8dd61fc",
-    "DE-MAGENTA.xml.gz": "fe2f44db5e6ef18013ec85d7b05651041d6d287226134e1ecea897b0bb35b5d9",
-    "DE-SAMSUNG.xml.gz": "714819ca3cdf3f2cf814fdf49e6976d7613cb4dc4c6139a9bd2a1d42e89e8cd4",
-    "DE-PLUTO.xml.gz": "0e0012a6947c0a7662eebe8f3e6ee017c00443be1d680e1b5077d8b22701735b",
-    "DE-AMAZON.xml.gz": "4df44f44b1403de08d3734ffd89b7d4547a5078b7ac1b82f7b8ccd225eda86bf"
+    "DE-MASTER.xml.gz": "e4832dfec42dbee23c420cd862f9a95f8064e9427ccbf39bdf63bb5382a9f808",
+    "DE-MAGENTA.xml.gz": "389dd002f1d39a8a3879f4c0c3c424e124e2286a49c8273dfb925dc68864ba28",
+    "DE-SAMSUNG.xml.gz": "f9e6ce0957624dd1e750412e4a4e21ece40abcbf84915d7faac3fcb468d688f2",
+    "DE-PLUTO.xml.gz": "c58159f664a8a52434c9d80152abaac2f3ce6bcc705b126fa7435335993326c8",
+    "DE-AMAZON.xml.gz": "09416a8e4855461b82554b4befa6120ec023aede94e7f9b4399dcd415800d303"
   },
   "evidence_sha256": {
     "quarantine.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "schedule-alternatives.jsonl": "3e270dfc4250f5815d81d1e6727b5139a930cfb67cea91616fe88b1dbd1b946c"
+    "schedule-alternatives.jsonl": "120118be90c9de59b52ba9b09a978b200b755878758ed5f571cfcaf0355889db"
   },
   "retired_empty_feeds": [],
   "audit": {
@@ -26128,6 +26255,17 @@
       {
         "left": [
           "DE-MASTER.xml.gz",
+          "PlutoTV.de.5ad9b8551b95267e225e59c1"
+        ],
+        "right": [
+          "DE-PLUTO.xml.gz",
+          "PlutoTV.de.5ad9b8551b95267e225e59c1"
+        ],
+        "reason": "same-id"
+      },
+      {
+        "left": [
+          "DE-MASTER.xml.gz",
           "PlutoTV.de.5be1c3f9851dd5632e2c91b2"
         ],
         "right": [
@@ -26232,6 +26370,17 @@
         "right": [
           "DE-PLUTO.xml.gz",
           "PlutoTV.de.5dc190f7bfed110009d934c3"
+        ],
+        "reason": "same-id"
+      },
+      {
+        "left": [
+          "DE-MASTER.xml.gz",
+          "PlutoTV.de.5dc280c9aa218c0009724b4b"
+        ],
+        "right": [
+          "DE-PLUTO.xml.gz",
+          "PlutoTV.de.5dc280c9aa218c0009724b4b"
         ],
         "reason": "same-id"
       },
@@ -26414,6 +26563,28 @@
       {
         "left": [
           "DE-MASTER.xml.gz",
+          "PlutoTV.de.62441d6ded1827000763dcda"
+        ],
+        "right": [
+          "DE-PLUTO.xml.gz",
+          "PlutoTV.de.62441d6ded1827000763dcda"
+        ],
+        "reason": "same-id"
+      },
+      {
+        "left": [
+          "DE-MASTER.xml.gz",
+          "PlutoTV.de.62f4f4b88157cf00075c22db"
+        ],
+        "right": [
+          "DE-PLUTO.xml.gz",
+          "PlutoTV.de.62f4f4b88157cf00075c22db"
+        ],
+        "reason": "same-id"
+      },
+      {
+        "left": [
+          "DE-MASTER.xml.gz",
           "PlutoTV.de.630dd3b2605f140007e002f5"
         ],
         "right": [
@@ -26546,22 +26717,22 @@
       {
         "left": [
           "DE-MASTER.xml.gz",
-          "PlutoTV.de.67ebc04855de98dc71428538"
+          "PlutoTV.de.67d983d6a1609bdb523f5f9b"
         ],
         "right": [
           "DE-PLUTO.xml.gz",
-          "PlutoTV.de.67ebc04855de98dc71428538"
+          "PlutoTV.de.67d983d6a1609bdb523f5f9b"
         ],
         "reason": "same-id"
       },
       {
         "left": [
           "DE-MASTER.xml.gz",
-          "PlutoTV.de.67f3eb1c443f0671bc03ece8"
+          "PlutoTV.de.67ebc04855de98dc71428538"
         ],
         "right": [
           "DE-PLUTO.xml.gz",
-          "PlutoTV.de.67f3eb1c443f0671bc03ece8"
+          "PlutoTV.de.67ebc04855de98dc71428538"
         ],
         "reason": "same-id"
       },
@@ -28086,24 +28257,24 @@
     ],
     "outputs": {
       "DE-MASTER.xml.gz": {
-        "channels": 864,
-        "programmes": 142643
+        "channels": 868,
+        "programmes": 143352
       },
       "DE-MAGENTA.xml.gz": {
         "channels": 267,
-        "programmes": 55925
+        "programmes": 56347
       },
       "DE-SAMSUNG.xml.gz": {
-        "channels": 462,
-        "programmes": 2899
+        "channels": 465,
+        "programmes": 2976
       },
       "DE-PLUTO.xml.gz": {
         "channels": 175,
-        "programmes": 7988
+        "programmes": 8045
       },
       "DE-AMAZON.xml.gz": {
         "channels": 1,
-        "programmes": 36
+        "programmes": 35
       }
     },
     "aliases": [
@@ -28204,24 +28375,24 @@
     "status": "passed",
     "baseline_outputs": {
       "DE-MASTER.xml.gz": {
-        "channels": 863,
-        "programmes": 142644
+        "channels": 864,
+        "programmes": 142643
       },
       "DE-MAGENTA.xml.gz": {
         "channels": 267,
-        "programmes": 55899
+        "programmes": 55925
       },
       "DE-SAMSUNG.xml.gz": {
-        "channels": 463,
-        "programmes": 3532
+        "channels": 462,
+        "programmes": 2899
       },
       "DE-PLUTO.xml.gz": {
-        "channels": 176,
-        "programmes": 7927
+        "channels": 175,
+        "programmes": 7988
       },
       "DE-AMAZON.xml.gz": {
         "channels": 1,
-        "programmes": 35
+        "programmes": 36
       }
     },
     "ownership_migrations": []
