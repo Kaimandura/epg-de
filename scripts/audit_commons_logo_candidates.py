@@ -15,7 +15,9 @@ from audit_all_epg_products import PRODUCTS
 from enrich_epg_logos import normalized_name
 
 API = "https://commons.wikimedia.org/w/api.php"
-CATEGORY = "Category:SVG logos of television channels of Germany"
+CATEGORIES = {"DE": ["Category:SVG logos of television channels of Germany"],
+              "USA": ["Category:SVG logos of television channels in the United States",
+                      "Category:SVG logos of television stations in the United States"]}
 
 def api(params):
     url = API + "?" + urllib.parse.urlencode({"format": "json", "formatversion": 2, **params})
@@ -26,8 +28,8 @@ def api(params):
         raise RuntimeError(str(data["error"]))
     return data
 
-def category_files():
-    pending = [CATEGORY]
+def category_files(categories):
+    pending = list(categories)
     visited = set()
     files = set()
     while pending:
@@ -86,17 +88,16 @@ def main():
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
-    files = category_files()
-    index = {}
-    for title in files:
-        key = normalized_name(title.removeprefix("File:").rsplit(".", 1)[0])
-        index[title] = key
+    indexes = {}
+    for region, categories in CATEGORIES.items():
+        indexes[region] = {title: normalized_name(title.removeprefix("File:").rsplit(".", 1)[0])
+                           for title in category_files(categories)}
     cache = {}
     report = []
     for product, cid, names in missing(args.directory):
         keys = {normalized_name(n) for n in names}
         keys = {k for k in keys if len(k) >= 3}
-        matches = [title for title, key in index.items()
+        matches = [title for title, key in indexes['USA' if product.startswith('USA-') else 'DE'].items()
                    if any(" " + k + " " in " " + key + " " for k in keys)]
         candidates = []
         for title in matches[:10]:
@@ -107,7 +108,7 @@ def main():
         report.append({"product": product, "channel_id": cid, "names": names,
                        "candidate_count": len(matches), "candidates": candidates})
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps({"category": CATEGORY, "files_indexed": len(files),
+    args.report.write_text(json.dumps({"categories": CATEGORIES, "files_indexed": {region: len(index) for region, index in indexes.items()},
                                        "channels": report}, ensure_ascii=False, indent=2), encoding="utf-8")
 
 if __name__ == "__main__":
