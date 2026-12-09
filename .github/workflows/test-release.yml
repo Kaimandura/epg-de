@@ -49,6 +49,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Stage exact duplicate repairs across all products
+        run: python scripts/stage_duplicate_repair.py --input epg --output build/duplicate-repair
       - name: Fetch logo identity metadata for an isolated release candidate
         shell: bash
         run: |
@@ -63,7 +65,7 @@ jobs:
       - name: Stage non-destructive nine-product logo repairs and preserve programmes
         run: |
           python scripts/stage_snapshot_logo_repair.py \
-            --input epg --output build/snapshot-logo-input \
+            --input build/duplicate-repair --output build/snapshot-logo-input \
             --channels-csv build/identity-source/channels.csv \
             --logos-csv build/identity-source/logos.csv
       - name: Inventory all nine candidate XMLTV products and logos
@@ -90,6 +92,7 @@ jobs:
           name: production-snapshot-evidence
           path: |
             build/snapshot/*.json
+            build/duplicate-repair/duplicate-evidence.json
             build/all-epg-quality.json
             build/all-epg-logo-reachability.json
             build/logo-repair-queue.csv
