@@ -11,6 +11,7 @@ import csv
 import gzip
 import hashlib
 import json
+import re
 import sqlite3
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -56,6 +57,27 @@ def merge_metadata(target, source):
         elif key not in {'id', 'channel', 'start', 'stop'} and target.get(key) != value:
             raise ValueError(f'conflicting programme attribute {key}')
     return target
+
+
+def regional_display_name(channel, region):
+    """Promote a regional display alias without changing identity or metadata."""
+    names = channel.findall('display-name')
+    first = next((node for node in names if (node.text or '').strip()), None)
+    if first is None:
+        return
+    prefix = 'US' if region == 'USA' else 'DE'
+    pattern = r'^(?:USA|US)\s*[:•|\-]\s*' if region == 'USA' else r'^DE\s*[:•|\-]\s*'
+    base = re.sub(pattern, '', first.text.strip(), flags=re.IGNORECASE).strip()
+    if not base:
+        return
+    preferred = f'{prefix} • {base}'
+    existing = next((node for node in names if node.text == preferred and node.attrib == first.attrib), None)
+    if existing is None:
+        existing = ET.Element('display-name', first.attrib)
+        existing.text = preferred
+    else:
+        channel.remove(existing)
+    channel.insert(0, existing)
 
 
 def choose(group, region, official):
@@ -193,6 +215,7 @@ def reconcile(paths, output, region, mapping=None):
         with xml_path.open('wb') as stream:
             stream.write(b'<?xml version="1.0" encoding="utf-8"?>\n<tv generator-info-name="Kaimandura/epg-de canonical release">\n')
             for n in selected:
+                regional_display_name(channel_nodes[n], region)
                 stream.write(ET.tostring(channel_nodes[n], encoding='utf-8') + b'\n')
             for n in selected:
                 for (payload,) in connection.execute('SELECT xml FROM programmes WHERE identity=? ORDER BY start,stop,title', (n,)):
