@@ -67,7 +67,12 @@ def regional_display_name(channel, region):
         return
     prefix = 'US' if region == 'USA' else 'DE'
     pattern = r'^(?:USA|US)\s*[:•|\-]\s*' if region == 'USA' else r'^DE\s*[:•|\-]\s*'
-    base = re.sub(pattern, '', first.text.strip(), flags=re.IGNORECASE).strip()
+    base = first.text.strip()
+    while True:
+        stripped = re.sub(pattern, '', base, flags=re.IGNORECASE).strip()
+        if stripped == base:
+            break
+        base = stripped
     if not base:
         return
     preferred = f'{prefix} • {base}'
