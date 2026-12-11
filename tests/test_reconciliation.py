@@ -7,10 +7,30 @@ from copy import deepcopy
 from pathlib import Path
 from test_release import guide
 from release_policy import FILES, MAGENTA_REQUIRED, audit, identity_groups, inspect
-from reconcile_release import reconcile, compare_lkg
+from reconcile_release import reconcile, compare_lkg, regional_display_name
 
 
 class ReconciliationTests(unittest.TestCase):
+    def test_regional_display_alias_preserves_metadata_and_is_idempotent(self):
+        for region, original, expected in [
+            ('USA', 'USA: 00s Replay', 'US • 00s Replay'),
+            ('USA', 'US • ABC', 'US • ABC'),
+            ('DE', 'Das Erste HD', 'DE • Das Erste HD'),
+            ('DE', 'DE: ZDF', 'DE • ZDF'),
+        ]:
+            with self.subTest(region=region, original=original):
+                channel = ET.Element('channel', {'id': 'stable-id'})
+                ET.SubElement(channel, 'display-name', {'lang': 'en'}).text = original
+                ET.SubElement(channel, 'icon', {'src': 'https://example.org/logo.png'})
+                regional_display_name(channel, region)
+                self.assertEqual(channel.findtext('display-name'), expected)
+                self.assertIn(original, [n.text for n in channel.findall('display-name')])
+                self.assertEqual(channel.get('id'), 'stable-id')
+                self.assertEqual(channel.find('icon').get('src'), 'https://example.org/logo.png')
+                first = ET.tostring(channel)
+                regional_display_name(channel, region)
+                self.assertEqual(ET.tostring(channel), first)
+
     def test_owner_priority_metadata_and_accounting(self):
         with tempfile.TemporaryDirectory() as directory:
             base=Path(directory)
