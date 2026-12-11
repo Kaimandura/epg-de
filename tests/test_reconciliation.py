@@ -17,6 +17,8 @@ class ReconciliationTests(unittest.TestCase):
             ('USA', 'US • ABC', 'US • ABC'),
             ('DE', 'Das Erste HD', 'DE • Das Erste HD'),
             ('DE', 'DE: ZDF', 'DE • ZDF'),
+            ('DE', 'DE • DE: ZDF', 'DE • ZDF'),
+            ('USA', 'USA: US • USA: ABC', 'US • ABC'),
         ]:
             with self.subTest(region=region, original=original):
                 channel = ET.Element('channel', {'id': 'stable-id'})
