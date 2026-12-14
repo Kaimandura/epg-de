@@ -1,0 +1,32 @@
+{
+  "policy": "Only verified current broadcaster identities; do not replace correct logos; no placeholder logos",
+  "sources": [
+    {
+      "name": "Official broadcaster websites",
+      "mode": "verified_manual_override"
+    },
+    {
+      "name": "IPTV-ORG",
+      "url": "https://github.com/iptv-org/database",
+      "mode": "existing_enrichment"
+    },
+    {
+      "name": "Wikimedia Commons",
+      "url": "https://commons.wikimedia.org/",
+      "mode": "candidate_discovery_then_rights_review"
+    },
+    {
+      "name": "TV Logo",
+      "url": "https://github.com/tv-logo/tv-logos",
+      "mode": "candidate_only_until_provider_permission",
+      "directories": [
+        "countries/germany",
+        "countries/united-states",
+        "countries/austria",
+        "countries/switzerland",
+        "countries/international"
+      ],
+      "reason": "README requests prior contact for service integration; no blanket rights assumption"
+    }
+  ]
+}
