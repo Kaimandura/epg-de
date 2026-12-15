@@ -160,6 +160,11 @@ jobs:
           cp build/reconciled-usa/usa-coverage.csv build/usa/usa-coverage.csv
           cp build/reconciled-usa/usa-channel-mapping.csv build/usa/usa-channel-mapping.csv
 
+      - name: Repair missing and invalid USA logos before sealing
+        run: |
+          python -m pip install 'Pillow==12.0.0' 'defusedxml==0.7.1'
+          python scripts/apply_usa_logo_fallback.py --directory build/reconciled-usa --logos-csv build/usa/input/logos.csv --report build/reconciled-usa/usa-logo-fallback.json
+
       - name: Preserve USA reconciliation evidence
         if: always()
         uses: actions/upload-artifact@v4
