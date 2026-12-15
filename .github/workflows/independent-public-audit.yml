@@ -1,0 +1,59 @@
+name: Independent public EPG audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/independent-public-audit.yml'
+      - 'scripts/audit_*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Download public XMLTV and record hashes
+        run: |
+          mkdir -p build/public
+          cd build/public
+          base=https://kaimandura.github.io/epg-de
+          curl --fail --retry 3 --max-time 120 "$base/release.json" -o release.json
+          for name in DE-MASTER DE-MAGENTA DE-SAMSUNG DE-PLUTO USA-MASTER USA-LOCAL USA-FAST USA-SPORTS; do
+            curl --fail --retry 3 --max-time 180 "$base/$name.xml.gz" -o "$name.xml.gz"
+            gzip -t "$name.xml.gz"
+          done
+          code=$(curl --silent --show-error --max-time 180 -o amazon.tmp -w '%{http_code}' "$base/DE-AMAZON.xml.gz")
+          case "$code" in
+            200) mv amazon.tmp DE-AMAZON.xml.gz; gzip -t DE-AMAZON.xml.gz ;;
+            404) rm amazon.tmp ;;
+            *) exit 1 ;;
+          esac
+          curl --fail --retry 3 --max-time 120 "$base/release.json" -o release-after.json
+          cmp release.json release-after.json
+          rm release-after.json
+          sha256sum release.json *.xml.gz > SHA256SUMS
+      - name: Strict XMLTV audit
+        run: python scripts/audit_all_epg_products.py --directory build/public --layout pages --report build/public-xmltv.json
+      - name: Strict logo audit
+        if: always()
+        run: |
+          test -f build/public/SHA256SUMS
+          python scripts/audit_logo_reachability.py --directory build/public --layout pages --report build/public-logos.json --gap-csv build/public-logo-gaps.csv
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-public-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/public/SHA256SUMS
+            build/public/release.json
+            build/public-xmltv.json
+            build/public-logos.json
+            build/public-logo-gaps.csv
+          if-no-files-found: error
