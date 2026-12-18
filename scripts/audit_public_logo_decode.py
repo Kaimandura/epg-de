@@ -17,7 +17,7 @@ RASTER_FORMATS = {
 
 
 class ImageDecodeError(ValueError):
-    """Image bytes could not be completely decoded as a supported format."""
+    """Image bytes could not be completely decoded as the declared format."""
 
 
 def decode_image(data, mime):
@@ -39,10 +39,7 @@ def decode_image(data, mime):
     ImageFile.LOAD_TRUNCATED_IMAGES = False
     try:
         with Image.open(io.BytesIO(data)) as image:
-            # Samsung's logo CDN serves valid JPEGs with an image/png header.
-            if image.format != expected_format and not (
-                mime == "image/png" and image.format == "JPEG"
-            ):
+            if image.format != expected_format:
                 raise ImageDecodeError(
                     f"declared {mime} but decoded {image.format}")
             image.verify()

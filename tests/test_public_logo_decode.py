@@ -72,7 +72,7 @@ class PublicLogoDecodeTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["reason"], "not_image_bytes")
 
-    def test_accepts_fully_decoded_jpeg_served_as_png(self):
+    def test_rejects_jpeg_bytes_served_with_png_content_type(self):
         from unittest.mock import patch
         from audit_logo_reachability import check_url
 
@@ -86,7 +86,9 @@ class PublicLogoDecodeTests(unittest.TestCase):
 
         with patch("urllib.request.urlopen", return_value=FakeResponse()):
             result = check_url("https://assets.example/logo.png", decode_image=decode_image)
-        self.assertTrue(result["ok"])
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "image_decode_failed")
+        self.assertIn("declared image/png but decoded JPEG", result["detail"])
         self.assertEqual(result["content_type"], "image/png")
 
     def test_rejects_corrupted_jpeg_served_as_png(self):
