@@ -51,7 +51,7 @@ class AllEpgAuditTests(unittest.TestCase):
             self.assertEqual(result["status"], "passed")
             self.assertEqual(len(result["products"]), 9)
 
-    def test_known_usa_logo_debt_does_not_hide_new_errors(self):
+    def test_usa_logo_debt_policy_documents_but_never_exempts_missing_logos(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             valid = (b'<tv><channel id="one"><display-name>One</display-name>'
@@ -73,9 +73,11 @@ class AllEpgAuditTests(unittest.TestCase):
             }}), encoding="utf-8")
             self.assertEqual(audit(root)["status"], "failed")
             result = audit(root, usa_logo_debt=policy)
-            self.assertEqual(result["status"], "passed")
-            self.assertEqual(result["products"]["USA-LOCAL"]["status"], "logo_debt")
-            self.assertEqual(result["products"]["USA-LOCAL"]["hard_issue_count"], 0)
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(result["products"]["USA-LOCAL"]["status"], "invalid")
+            self.assertEqual(result["products"]["USA-LOCAL"]["hard_issue_count"], 1)
+            self.assertEqual(result["products"]["USA-LOCAL"]["documented_logo_issues"], 1)
+            self.assertFalse(result["usa_logo_debt"]["USA-LOCAL"]["above_historical_ceiling"])
             policy.write_text(json.dumps({"schema_version": 1, "max_missing_logos": {
                 "USA-MASTER": 1, "USA-LOCAL": 0, "USA-FAST": 0, "USA-SPORTS": 0,
             }}), encoding="utf-8")

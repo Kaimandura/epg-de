@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - run: python -m pip install -r requirements-test.txt
       - run: python -m unittest discover -s tests -v
   logo-overrides:
     runs-on: ubuntu-latest
@@ -31,8 +32,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Audit replacement logos (availability warnings allowed)
-        run: python scripts/audit_logo_reachability.py --allow-logo-gaps --overrides config/logo-overrides.json --report build/logo-override-reachability.json
+      - run: python -m pip install -r requirements-test.txt
+      - name: Strictly decode every replacement logo
+        run: python scripts/audit_public_logo_decode.py --overrides config/logo-overrides.json --report build/logo-override-reachability.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,6 +51,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - run: python -m pip install -r requirements-test.txt
       - name: Fetch logo identity metadata for an isolated release candidate
         shell: bash
         run: |
@@ -61,15 +64,17 @@ jobs:
             https://raw.githubusercontent.com/iptv-org/database/d1d05d0011c7c2b588b486c50afa57b9191d3808/data/logos.csv \
             -o build/identity-source/logos.csv
       - name: Stage non-destructive nine-product logo repairs and preserve programmes
+        id: stage_logo_candidate
         run: |
           python scripts/stage_snapshot_logo_repair.py \
             --input epg --output build/snapshot-logo-input \
             --channels-csv build/identity-source/channels.csv \
             --logos-csv build/identity-source/logos.csv
       - name: Inventory all nine candidate XMLTV products and logos
-        run: python scripts/audit_all_epg_products.py --allow-logo-gaps --directory build/snapshot-logo-input --usa-logo-debt config/usa-logo-debt-policy.json --report build/all-epg-quality.json
-      - name: Audit candidate logos (availability warnings allowed)
-        run: python scripts/audit_logo_reachability.py --allow-logo-gaps --directory build/snapshot-logo-input --usa-logo-debt config/usa-logo-debt-policy.json --report build/all-epg-logo-reachability.json --gap-csv build/logo-repair-queue.csv
+        run: python scripts/audit_all_epg_products.py --directory build/snapshot-logo-input --report build/all-epg-quality.json
+      - name: Audit candidate logos with full image decoding
+        if: ${{ !cancelled() && steps.stage_logo_candidate.outcome == 'success' }}
+        run: python scripts/audit_public_logo_decode.py --directory build/snapshot-logo-input --report build/all-epg-logo-reachability.json --gap-csv build/logo-repair-queue.csv
       - name: Reconcile and audit the proposed release from the pinned snapshot
         run: python scripts/validate_release_snapshot.py --input-dir build/snapshot-logo-input --output build/snapshot
       - uses: actions/upload-artifact@v4
