@@ -28,7 +28,7 @@ Die externen `USA-SOURCE-*`-Feeds sind keine Produkt-Ausgaben und werden nicht m
 
 Die bisherigen `raw.githubusercontent.com`-Adressen bleiben kompatibel. Die Deutschland-Plattform-Dateien sind Teilmengen der Hauptquelle und starten **keine zusÃ¤tzlichen Grabber-LÃ¤ufe**.
 
-Der USA-Build gleicht aktive Programme zusÃ¤tzlich mit der aktuellen USA-Playlist von iptv-org ab. Eindeutige Treffer werden auch unter der exakten, feed-qualifizierten `tvg-id` verÃ¶ffentlicht; unsichere Zuordnungen bleiben im Unmapped-Report statt automatisch falsch verknÃ¼pft zu werden.
+Der USA-Build gleicht aktive Programme zusÃ¤tzlich mit der aktuellen USA-Playlist von iptv-org ab. Eindeutige Treffer werden auch unter der exakten, feed-qualifizierten `tvg-id` verÃ¶ffentlicht; unsichere Zuordnungen bleiben im Unmapped-Report statt automatisch falsch verknÃ¼pft zu werden. Die konfigurierten USA-EPG-Quellen werden vor der Auswahl auf gültige Sender-/Programmreferenzen und mindestens 24 Stunden aktuelle Abdeckung mit höchstens sechsstündigen Lücken geprüft; unzureichende Quellen werden vor dem nächsten konfigurierten Kandidaten verworfen.
 
 ## Auswahl
 
