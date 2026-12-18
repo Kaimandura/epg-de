@@ -176,5 +176,70 @@ class UsaSourceFailoverTests(unittest.TestCase):
         self.assertEqual(opened.call_count, 2)
 
 
+    def test_failed_download_preserves_existing_verified_source(self):
+        previous = xmltv_bytes()
+        bad = xmltv_bytes(hours=12)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "selected.xml.gz"
+            path.write_bytes(previous)
+            with patch("urllib.request.urlopen", return_value=FakeResponse(bad)):
+                with self.assertRaisesRegex(RuntimeError, "all USA EPG sources failed"):
+                    build_us_epgs.download_source(
+                        ["https://primary.example/guide.xml.gz"], path,
+                        timeout=1, retries=1, max_bytes=1024 * 1024,
+                        validator=lambda candidate: build_us_epgs.validate_usa_source_schedule(
+                            candidate, now=NOW
+                        ),
+                    )
+            self.assertEqual(path.read_bytes(), previous)
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_truncated_gzip_tries_backup_then_atomically_replaces_source(self):
+        previous = xmltv_bytes(hours=35)
+        fresh = xmltv_bytes(hours=40)
+        truncated = xmltv_bytes()[:-12]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "selected.xml.gz"
+            path.write_bytes(previous)
+
+            def validate(candidate):
+                self.assertNotEqual(candidate, path)
+                self.assertEqual(path.read_bytes(), previous)
+                build_us_epgs.validate_usa_source_schedule(candidate, now=NOW)
+
+            with patch("urllib.request.urlopen", side_effect=[
+                FakeResponse(truncated), FakeResponse(fresh),
+            ]) as opened:
+                selected, size = build_us_epgs.download_source(
+                    ["https://primary.example/guide.xml.gz",
+                     "https://backup.example/guide.xml.gz"], path,
+                    timeout=1, retries=1, max_bytes=1024 * 1024,
+                    validator=validate,
+                )
+
+            self.assertEqual(opened.call_count, 2)
+            self.assertEqual(selected, "https://backup.example/guide.xml.gz")
+            self.assertEqual(size, len(fresh))
+            self.assertEqual(path.read_bytes(), fresh)
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_interrupted_response_leaves_previous_source_untouched(self):
+        class BrokenResponse(FakeResponse):
+            def read(self, size=-1):
+                raise OSError("network interrupted")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "selected.xml.gz"
+            path.write_bytes(xmltv_bytes())
+            previous = path.read_bytes()
+            with patch("urllib.request.urlopen", return_value=BrokenResponse(b"")):
+                with self.assertRaisesRegex(RuntimeError, "network interrupted"):
+                    build_us_epgs.download_source(
+                        ["https://primary.example/guide.xml.gz"], path,
+                        timeout=1, retries=1, max_bytes=1024 * 1024,
+                    )
+            self.assertEqual(path.read_bytes(), previous)
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import shutil
+import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -526,40 +527,52 @@ def download_source(
         if not url.lower().startswith("https://"):
             continue
         for attempt in range(1, retries + 1):
+            candidate: Path | None = None
             try:
                 request = urllib.request.Request(
                     url,
                     headers={"User-Agent": "Kaimandura-epg-de/USA-builder"},
                 )
                 total = 0
-                with urllib.request.urlopen(request, timeout=timeout) as response, destination.open("wb") as out:
-                    length = response.headers.get("Content-Length")
-                    if length and int(length) > max_bytes:
-                        raise RuntimeError(f"source too large: {length} > {max_bytes}")
-                    while True:
-                        chunk = response.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        total += len(chunk)
-                        if total > max_bytes:
-                            raise RuntimeError(f"source exceeds {max_bytes} bytes")
-                        out.write(chunk)
+                # Preserve the last complete source until its replacement has
+                # been fully downloaded and validated.
+                with tempfile.NamedTemporaryFile(
+                    mode="wb", dir=destination.parent,
+                    prefix=f".{destination.name}.", suffix=".part", delete=False,
+                ) as out:
+                    candidate = Path(out.name)
+                    with urllib.request.urlopen(request, timeout=timeout) as response:
+                        length = response.headers.get("Content-Length")
+                        if length and int(length) > max_bytes:
+                            raise RuntimeError(f"source too large: {length} > {max_bytes}")
+                        while True:
+                            chunk = response.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            total += len(chunk)
+                            if total > max_bytes:
+                                raise RuntimeError(f"source exceeds {max_bytes} bytes")
+                            out.write(chunk)
                 if total == 0:
                     raise RuntimeError("source downloaded zero bytes")
                 if validator is not None:
-                    validator(destination)
+                    validator(candidate)
+                # Same-directory atomic replacement after complete validation.
+                candidate.replace(destination)
                 return url, total
             except (
-                urllib.error.URLError,
-                urllib.error.HTTPError,
-                TimeoutError,
+                OSError,  # includes HTTPError, URLError and timeouts
+                EOFError,  # truncated gzip payloads
+                ET.ParseError,
                 RuntimeError,
                 ValueError,
             ) as exc:
                 last_error = exc
-                destination.unlink(missing_ok=True)
                 if attempt < retries:
                     time.sleep(min(8, attempt * 2))
+            finally:
+                if candidate is not None:
+                    candidate.unlink(missing_ok=True)
     raise RuntimeError(f"all USA EPG sources failed: {last_error}")
 
 
