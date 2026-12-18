@@ -1,5 +1,6 @@
 """Offline contract tests for the HTTPS logo response gate."""
 import io
+import base64
 import urllib.error
 import sys
 import unittest
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from audit_logo_reachability import check_url
+from audit_public_logo_decode import ImageDecodeError, decode_image
 
 
 class FakeResponse:
@@ -34,6 +36,33 @@ class LogoReachabilityTests(unittest.TestCase):
         with patch("urllib.request.urlopen", return_value=FakeResponse(
             b"\x89PNG\r\n\x1a\n" + bytes(64))):
             self.assertTrue(check_url("https://assets.example.org/logo.png")["ok"])
+
+    def test_full_decode_rejects_jpeg_bytes_declared_as_png(self):
+        jpeg = base64.b64decode(
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////"
+            "2wBDAf//////////////////////////////////////////////////////////////////////////////////////"
+            "wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA"
+            "/9oADAMBAAIRAxEAPwD/2Q==")
+        with self.assertRaisesRegex(
+                ImageDecodeError, "declared image/png but decoded JPEG"):
+            decode_image(jpeg, "image/png")
+
+    def test_full_decode_rejects_damaged_raster_data(self):
+        with self.assertRaisesRegex(ImageDecodeError, "invalid raster image"):
+            decode_image(b"\x89PNG\r\n\x1a\ntruncated", "image/png")
+
+    def test_full_decode_uses_the_same_complete_response_body(self):
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z"
+            "4QAAAABJRU5ErkJggg==")
+        decoded = []
+        response = FakeResponse(png)
+        with patch("urllib.request.urlopen", return_value=response):
+            result = check_url(
+                "https://assets.example.org/logo.png",
+                decode_image=lambda data, mime: decoded.append((data, mime)))
+        self.assertTrue(result["ok"])
+        self.assertEqual(decoded, [(png, "image/png")])
 
     def test_fake_html_rejected_even_with_image_header(self):
         with patch("urllib.request.urlopen", return_value=FakeResponse(

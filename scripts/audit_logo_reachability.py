@@ -22,9 +22,10 @@ AUDIT_AGENT = "EPG-DE-Logo-Audit/1.2 (https://github.com/Kaimandura/epg-de; publ
 
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml")
 SIGNATURES = (bytes.fromhex("89504e470d0a1a0a"), bytes.fromhex("ffd8ff"), b"RIFF", b"GIF87a", b"GIF89a")
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 
-def check_url(url, timeout=10, retries=2):
+def check_url(url, timeout=10, retries=2, decode_image=None):
     """Verify the exact published URL; never silently accept a fallback URL.
 
     Retry only transient 429/5xx errors. Permanent HTTP failures and invalid
@@ -58,7 +59,18 @@ def check_url(url, timeout=10, retries=2):
                     if final.scheme != "https" or final.username or final.password:
                         return fail("unsafe_redirect")
                     mime = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
-                    sample = response.read(512)
+                    if decode_image:
+                        data = response.read(MAX_IMAGE_BYTES + 1)
+                        if len(data) > MAX_IMAGE_BYTES:
+                            return {
+                                **fail("image_too_large", response.status),
+                                "content_type": mime,
+                                "final_url": response.geturl(),
+                            }
+                        sample = data[:512]
+                    else:
+                        data = None
+                        sample = response.read(512)
                     gateway_error = sample.strip().lower()
                     if gateway_error in {b"error code: 502", b"error code: 503", b"error code: 504"}:
                         if attempt < retries:
@@ -86,6 +98,16 @@ def check_url(url, timeout=10, retries=2):
                             "content_type": mime,
                             "final_url": response.geturl(),
                         }
+                    if decode_image:
+                        try:
+                            decode_image(data, mime)
+                        except (ValueError, ET.ParseError) as exc:
+                            return {
+                                **fail("image_decode_failed", response.status),
+                                "detail": f"{type(exc).__name__}: {exc}",
+                                "content_type": mime,
+                                "final_url": response.geturl(),
+                            }
                     return {"url": url, "ok": True, "http_status": response.status, "content_type": mime}
         except urllib.error.HTTPError as exc:
             # Wikimedia may respond with 403 when temporarily throttling
@@ -130,7 +152,7 @@ def collect(directory, layout="source"):
     return usage, missing
 
 
-def main():
+def main(decode_image=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--directory", type=Path, default=Path("epg"))
     parser.add_argument("--layout", choices=("source", "pages"), default="source")
@@ -154,7 +176,7 @@ def main():
         usage, missing = collect(args.directory, args.layout)
     checks = []
     with ThreadPoolExecutor(max_workers=max(1, min(args.workers, 24))) as pool:
-        futures = {pool.submit(check_url, url): url for url in usage}
+        futures = {pool.submit(check_url, url, decode_image=decode_image): url for url in usage}
         for future in as_completed(futures):
             check = future.result()
             if not check["ok"]:
