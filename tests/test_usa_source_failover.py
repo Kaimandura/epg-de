@@ -157,6 +157,24 @@ class UsaSourceFailoverTests(unittest.TestCase):
         self.assertEqual(selected, "https://backup.example/guide.xml.gz")
         self.assertEqual(opened.call_count, 2)
 
+    def test_download_falls_back_when_primary_xmltv_is_malformed(self):
+        responses = [FakeResponse(b"<tv><channel"), FakeResponse(xmltv_bytes())]
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "urllib.request.urlopen", side_effect=responses
+        ) as opened:
+            selected, _size = build_us_epgs.download_source(
+                ["https://primary.example/guide.xml.gz", "https://backup.example/guide.xml.gz"],
+                Path(directory) / "selected.xml.gz",
+                timeout=1,
+                retries=1,
+                max_bytes=1024 * 1024,
+                validator=lambda path: build_us_epgs.validate_usa_source_schedule(
+                    path, now=NOW
+                ),
+            )
+        self.assertEqual(selected, "https://backup.example/guide.xml.gz")
+        self.assertEqual(opened.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

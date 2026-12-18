@@ -160,6 +160,74 @@ class EpgScheduleQualityTests(unittest.TestCase):
             self.assertIn("SCHEDULE_INSUFFICIENT", row["attempts"])
             self.assertIn("SCHEDULE_OK", row["attempts"])
 
+    def test_samsung_stale_primary_fails_over_without_synthetic_programmes(self):
+        cid = "SamsungTVPlus.de.DE123456789"
+        now = datetime.now(timezone.utc)
+
+        def programmes(start, title_prefix):
+            rows = []
+            for index in range(6):
+                begin = start + timedelta(hours=index)
+                node = ET.Element(
+                    "programme",
+                    channel=cid,
+                    start=begin.strftime("%Y%m%d%H%M%S %z"),
+                    stop=(begin + timedelta(hours=1)).strftime("%Y%m%d%H%M%S %z"),
+                )
+                ET.SubElement(node, "title").text = f"{title_prefix} {index}"
+                rows.append(node)
+            return rows
+
+        def candidate(site):
+            return {
+                "xmltv_id": cid,
+                "name": "Verified Samsung channel",
+                "attrs": {"xmltv_id": cid, "site": site, "site_id": "DE123456789"},
+                "source_file": f"sites/{site}.channels.xml",
+                "reasons": ["broadcast_area=DE"],
+            }
+
+        payload = {"channels": {cid: [candidate("primary.example"),
+                                      candidate("backup.example")]}}
+        requested = []
+
+        def fake_batch(task, *_args):
+            requested.append(task.site)
+            channel = ET.Element("channel", id=cid)
+            ET.SubElement(channel, "display-name").text = "Verified Samsung channel"
+            start = now - timedelta(days=2) if task.site == "primary.example" else now
+            title_prefix = "Stale source" if task.site == "primary.example" else "Backup source"
+            return build_epg.BatchResult(
+                0, False, {cid: channel},
+                {cid: programmes(start, title_prefix)}, "")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate_file = root / "candidates.json"
+            candidate_file.write_text(json.dumps(payload), encoding="utf-8")
+            output, coverage = root / "guide.xml", root / "coverage.csv"
+            argv = [
+                "build_epg.py", "--epg-root", str(root), "--candidates", str(candidate_file),
+                "--output", str(output), "--coverage", str(coverage), "--rounds", "1",
+            ]
+            with patch.object(sys, "argv", argv), patch.object(
+                build_epg, "run_batch", side_effect=fake_batch
+            ):
+                self.assertEqual(build_epg.main(), 0)
+            self.assertEqual(requested, ["primary.example", "backup.example"])
+            root = ET.parse(output).getroot()
+            selected = root.findall(f"programme[@channel='{cid}']")
+            self.assertEqual(len(selected), 6)
+            self.assertEqual(
+                [node.findtext("title") for node in selected],
+                [f"Backup source {index}" for index in range(6)],
+            )
+            with coverage.open(encoding="utf-8", newline="") as stream:
+                row = next(csv.DictReader(stream))
+            self.assertEqual(row["selected_site"], "backup.example")
+            self.assertIn("SCHEDULE_INSUFFICIENT", row["attempts"])
+            self.assertIn("SCHEDULE_OK", row["attempts"])
+
 
 if __name__ == "__main__":
     unittest.main()
