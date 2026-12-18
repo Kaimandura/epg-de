@@ -176,7 +176,11 @@ def main(decode_image=None):
         usage, missing = collect(args.directory, args.layout)
     checks = []
     with ThreadPoolExecutor(max_workers=max(1, min(args.workers, 24))) as pool:
-        futures = {pool.submit(check_url, url, decode_image=decode_image): url for url in usage}
+        submit_check = (
+            (lambda url: check_url(url, decode_image=decode_image))
+            if decode_image else check_url
+        )
+        futures = {pool.submit(submit_check, url): url for url in usage}
         for future in as_completed(futures):
             check = future.result()
             if not check["ok"]:

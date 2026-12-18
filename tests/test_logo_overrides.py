@@ -6,9 +6,69 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 import test_release
 from enrich_epg_logos import LogoCandidate, enrich_file
+from normalize_logo_overrides import normalize, normalized_png_url
 
 
 class LogoOverrideTests(unittest.TestCase):
+    def test_samsung_jpeg_response_gets_explicit_png_normalization(self):
+        source = (
+            "https://tvpnlogopeu.samsungcloud.tv/platform/image/"
+            "sourcelogo/vc/00/02/34/DE123_SQUARE.png"
+        )
+        self.assertEqual(
+            normalized_png_url(source),
+            "https://wsrv.nl/?url=tvpnlogopeu.samsungcloud.tv/platform/"
+            "image/sourcelogo/vc/00/02/34/DE123_SQUARE.png&output=png",
+        )
+
+    def test_normalization_requires_exact_audit_evidence_and_preserves_ids(self):
+        source = (
+            "https://tvpnlogopeu.samsungcloud.tv/platform/image/"
+            "sourcelogo/vc/00/02/34/DE123_SQUARE.png"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            overrides = directory / "overrides.json"
+            audit = directory / "audit.json"
+            overrides.write_text(json.dumps({"SamsungTVPlus.de.DE123": source}))
+            audit.write_text(json.dumps({
+                "failures": [{
+                    "url": source,
+                    "reason": "image_decode_failed",
+                    "detail": "ImageDecodeError: declared image/png but decoded JPEG",
+                    "content_type": "image/png",
+                    "channels": [{"channel": "SamsungTVPlus.de.DE123"}],
+                }],
+            }))
+            replacements = normalize(overrides, audit)
+            updated = json.loads(overrides.read_text())
+        self.assertEqual(set(updated), {"SamsungTVPlus.de.DE123"})
+        self.assertEqual(updated["SamsungTVPlus.de.DE123"],
+                         replacements["SamsungTVPlus.de.DE123"])
+        self.assertIn("&output=png", updated["SamsungTVPlus.de.DE123"])
+
+    def test_normalization_rejects_unclassified_or_damaged_images(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            overrides = directory / "overrides.json"
+            audit = directory / "audit.json"
+            source = (
+                "https://tvpnlogopeu.samsungcloud.tv/platform/image/"
+                "sourcelogo/vc/00/02/34/DE123_SQUARE.png"
+            )
+            overrides.write_text(json.dumps({"SamsungTVPlus.de.DE123": source}))
+            audit.write_text(json.dumps({
+                "failures": [{
+                    "url": source,
+                    "reason": "image_decode_failed",
+                    "detail": "ImageDecodeError: invalid raster image: broken data stream",
+                    "content_type": "image/png",
+                    "channels": [{"channel": "SamsungTVPlus.de.DE123"}],
+                }],
+            }))
+            with self.assertRaisesRegex(ValueError, "unexpected audit failure"):
+                normalize(overrides, audit)
+
     def test_dead_iptv_epg_logo_uses_an_alternate_database_logo(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "usa.xml"
