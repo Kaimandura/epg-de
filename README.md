@@ -57,6 +57,9 @@ zentral: Magenta für lineare Sender, Pluto für Pluto-Originalsender, ansonsten
 der ursprüngliche Provider. Ein realer Sender steht nur beim zuständigen Provider
 und optional im DE-MASTER. Amazon entfällt, solange keine eigenständigen Sender
 übrig bleiben. Regionale, sprachliche und zeitversetzte Feeds bleiben getrennt.
+Eigenständige Samsung-Sender werden zusätzlich mit unveränderter Sender-ID und
+demselben vollständigen Programm in DE-MASTER aufgenommen. Widersprüchliche
+MASTER- und Samsung-Programme derselben ID stoppen die Reconciliation.
 Die verbindlichen Ausgaben stehen in `release.json` und `epg-urls.txt` auf Pages.
 
 ## Quellen und Dubletten
