@@ -1,0 +1,573 @@
+# Isolated live diagnostic: deliberately omits all promotion, commit, push and Pages steps.
+# Producer steps mirror the corresponding update workflows at the parent revision;
+# remove or replace this temporary diagnostic after the production pipelines are restored.
+name: Live EPG producer candidate (read only)
+on:
+  push:
+    branches: [fix/live-producer-candidate]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: epg-live-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  de:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select build profile
+        id: profile
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          REQUESTED_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          mode="fast"
+          if [[ "$EVENT_NAME" == "schedule" && "$EVENT_SCHEDULE" == "47 3 * * 0" ]]; then
+            mode="deep"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$REQUESTED_MODE" == "deep" ]]; then
+            mode="deep"
+          fi
+
+          if [[ "$mode" == "deep" ]]; then
+            rounds=6
+            workers=4
+            batch_size=30
+            grab_timeout=420
+            overall_timeout=12600
+          else
+            rounds=3
+            workers=3
+            batch_size=40
+            grab_timeout=180
+            overall_timeout=5400
+          fi
+
+          {
+            echo "mode=$mode"
+            echo "rounds=$rounds"
+            echo "workers=$workers"
+            echo "batch_size=$batch_size"
+            echo "grab_timeout=$grab_timeout"
+            echo "overall_timeout=$overall_timeout"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Build profile: $mode"
+          echo "rounds=$rounds workers=$workers batch_size=$batch_size grab_timeout=${grab_timeout}s overall_timeout=${overall_timeout}s"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Fetch current iptv-org sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf upstream build
+          mkdir -p upstream build/publish data epg reports
+          git clone --depth 1 https://github.com/iptv-org/epg.git upstream/epg
+          git clone --depth 1 https://github.com/iptv-org/database.git upstream/database
+          curl --retry 3 --connect-timeout 15 --max-time 60 -fsSL \
+            https://iptv-org.github.io/iptv/countries/de.m3u \
+            -o upstream/de.m3u || true
+
+      - name: Install epg grabber
+        working-directory: upstream/epg
+        run: npm ci
+
+      - name: Collect German and Germany-available channels
+        run: |
+          python scripts/collect_channels.py \
+            --epg-root upstream/epg \
+            --feeds-csv upstream/database/data/feeds.csv \
+            --playlist upstream/de.m3u \
+            --priority-file config/source-priority.txt \
+            --override-file config/channel-overrides.json \
+            --unmapped-report build/unmapped-de-channels.csv \
+            --candidates build/candidates.json \
+            --channels data/de-channels.xml
+
+      - name: Apply authoritative channel ID remaps
+        run: |
+          python scripts/remap_candidates.py \
+            --candidates build/candidates.json \
+            --remap-file config/channel-remaps.json \
+            --channels data/de-channels.xml
+
+      - name: Check Sky Sport channel identity regression
+        run: python -m unittest discover -s tests -p 'test_sky_channel_identity.py' -v
+
+      - name: Isolate FAST platform channel identities
+        run: |
+          python scripts/isolate_platform_candidates.py \
+            --candidates build/candidates.json \
+            --config config/platform-isolation.json \
+            --channels data/de-channels.xml
+
+      - name: Build staged guide with bounded parallel fallback
+        run: |
+          python scripts/build_epg.py \
+            --epg-root upstream/epg \
+            --candidates build/candidates.json \
+            --output build/publish/de.xml \
+            --coverage build/publish/coverage.csv \
+            --days 7 \
+            --rounds "${{ steps.profile.outputs.rounds }}" \
+            --min-programmes 4 \
+            --workers "${{ steps.profile.outputs.workers }}" \
+            --batch-size "${{ steps.profile.outputs.batch_size }}" \
+            --grab-timeout-seconds "${{ steps.profile.outputs.grab_timeout }}" \
+            --overall-timeout-seconds "${{ steps.profile.outputs.overall_timeout }}"
+
+      - name: Normalize final display names and export platform EPG subsets
+        run: |
+          python scripts/export_platform_epgs.py \
+            --master build/publish/de.xml \
+            --candidates build/candidates.json \
+            --config config/platforms.json \
+            --output-dir build/publish/platforms \
+            --report build/publish/platform-coverage.csv
+
+      - name: Build Prime Video Germany EPG and finalize master
+        run: |
+          python scripts/export_amazon_epg.py \
+            --master build/publish/de.xml \
+            --config config/amazon-prime-de.json \
+            --output build/publish/platforms/amazon.xml \
+            --report build/publish/amazon-coverage.csv \
+            --platform-report build/publish/platform-coverage.csv
+
+      - name: Enrich logos inside the Germany producer transaction
+        run: |
+          python scripts/enrich_epg_logos.py \
+            --channels-csv upstream/database/data/channels.csv \
+            --logos-csv upstream/database/data/logos.csv \
+            --report build/publish/logo-coverage.csv \
+            build/publish/de.xml \
+            build/publish/platforms/samsung.xml \
+            build/publish/platforms/pluto.xml \
+            build/publish/platforms/amazon.xml \
+            build/publish/platforms/magenta.xml
+
+      - name: Quarantine invalid upstream records without changing valid metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
+          for provider in samsung pluto amazon magenta; do
+            python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
+          done
+
+      - name: Preserve original invalid upstream records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: de-source-quarantine-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/validated-input-de/*.json
+            build/validated-input-de/*.jsonl
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Validate final XMLTV, critical channels and Last Known Good
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(
+            build/validated-input-de/de.xml
+            --gzip build/validated-input-de/de.xml.gz
+            --min-channels 25
+            --min-programmes 100
+            --require-display-names
+            --required-active-channel SkyCinemaBlockbuster.de@HD
+            --required-display-name "SkyCinemaBlockbuster.de@HD=Sky Cinema Blockbuster HD"
+            --required-active-channel SkyCinemaFeelgood.de@HD
+            --required-display-name "SkyCinemaFeelgood.de@HD=Sky Cinema Feelgood HD"
+            --required-active-channel SkyCinemaBlockbuster.de@Plus24HD
+            --required-display-name "SkyCinemaBlockbuster.de@Plus24HD=Sky Cinema Blockbuster HD +24"
+            --required-active-channel SkyCinemaFeelgood.de@Plus24HD
+            --required-display-name "SkyCinemaFeelgood.de@Plus24HD=Sky Cinema Feelgood HD +24"
+            --required-active-channel Silverline.de
+            --required-contiguous-hours Silverline.de=24
+            --required-active-channel SerienPlus.de@HD
+            --required-active-channel SerienPlus.de@SD
+            --required-active-channel OneTerra.de@SD
+            --required-active-channel CrimeTime.de@SD
+            --required-display-name "Silverline.de=Silverline"
+            --required-display-name "SerienPlus.de@HD=SERIEN+ HD"
+            --required-display-name "SerienPlus.de@SD=SERIEN+"
+            --required-display-name "SerienPlus.de@SD=Serien Plus"
+            --required-display-name "SerienPlus.de@SD=SerienPlus"
+            --required-display-name "OneTerra.de@SD=One TERRA"
+            --required-display-name "CrimeTime.de@SD=Crime Time"
+          )
+
+          baseline=""
+          if [[ -f epg/de.xml.gz ]]; then
+            mkdir -p build/baseline
+            python scripts/finalize_master_epg.py \
+              --input epg/de.xml.gz \
+              --output build/baseline/de.xml \
+              --config config/master-cleanup.json \
+              --report build/baseline/master-cleanup.csv \
+              --skip-fallback
+            baseline="build/baseline/de.xml"
+          elif [[ -f epg/de.xml ]]; then
+            mkdir -p build/baseline
+            python scripts/finalize_master_epg.py \
+              --input epg/de.xml \
+              --output build/baseline/de.xml \
+              --config config/master-cleanup.json \
+              --report build/baseline/master-cleanup.csv \
+              --skip-fallback
+            baseline="build/baseline/de.xml"
+          fi
+
+          if [[ -n "$baseline" ]]; then
+            args+=(
+              --baseline "$baseline"
+              --min-baseline-programme-ratio 0.60
+              --min-baseline-active-channel-ratio 0.70
+            )
+          fi
+
+          python scripts/validate_epg.py --skip-pre-validation-cleanup "${args[@]}"
+          python scripts/validate_channel_namespace.py \
+            build/validated-input-de/de.xml \
+            --forbid-id CrimeTime.us@SD
+
+      - name: Validate platform XMLTV subsets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python scripts/validate_epg.py --skip-pre-validation-cleanup \
+            build/validated-input-de/samsung.xml \
+            --gzip build/validated-input-de/samsung.xml.gz \
+            --min-channels 20 \
+            --min-programmes 1000 \
+            --require-display-names \
+            --min-future-hours 4
+          python scripts/validate_channel_namespace.py \
+            build/validated-input-de/samsung.xml \
+            --require-prefix SamsungTVPlus.
+
+          python scripts/validate_epg.py --skip-pre-validation-cleanup \
+            build/validated-input-de/pluto.xml \
+            --gzip build/validated-input-de/pluto.xml.gz \
+            --min-channels 50 \
+            --min-programmes 1000 \
+            --require-display-names
+          python scripts/validate_channel_namespace.py \
+            build/validated-input-de/pluto.xml \
+            --require-prefix PlutoTV.
+
+          magenta_args=(
+            build/validated-input-de/magenta.xml
+            --gzip build/validated-input-de/magenta.xml.gz
+            --min-channels 150
+            --min-programmes 10000
+            --require-display-names
+            --required-active-channel MagentaSport.de@SD
+            --required-active-channel MagentaTV.de@MyTeamTVSport01
+            --required-active-channel MagentaTV.de@MyTeamTVSport02
+            --required-active-channel MagentaTV.de@MyTeamTVSport03
+            --required-active-channel MagentaTV.de@MyTeamTVSport04
+            --required-active-channel MagentaTV.de@MyTeamTVSport05
+            --required-active-channel MagentaTV.de@MyTeamTVSport06
+            --required-active-channel MagentaTV.de@MyTeamTVSport07
+            --required-active-channel MagentaTV.de@MyTeamTVSport08
+            --required-active-channel MagentaTV.de@MyTeamTVSport09
+            --required-active-channel MagentaTV.de@MyTeamTVSport10
+            --required-active-channel MagentaTV.de@MyTeamTVSport11
+            --required-active-channel MagentaTV.de@MyTeamTVSport12
+            --required-active-channel MagentaTV.de@MyTeamTVSport13
+            --required-active-channel MagentaTV.de@MyTeamTVSport14
+            --required-active-channel MagentaTV.de@MyTeamTVSport15
+            --required-active-channel MagentaTV.de@MyTeamTVSport16
+            --required-active-channel MagentaTV.de@MyTeamTVSport17
+            --required-active-channel MagentaTV.de@MyTeamTVSport18
+            --required-active-channel MagentaTV.de@MSSport
+            --required-active-channel MagentaTV.de@SkySportKompakt1
+          )
+          if [[ -f epg/magenta.xml.gz ]]; then
+            mkdir -p build/baseline
+            gzip -dc epg/magenta.xml.gz > build/baseline/magenta.xml
+            magenta_args+=(
+              --baseline build/baseline/magenta.xml
+              --min-baseline-programme-ratio 0.60
+              --min-baseline-active-channel-ratio 0.70
+            )
+          fi
+          python scripts/validate_epg.py --skip-pre-validation-cleanup "${magenta_args[@]}"
+
+          amazon_args=(
+            build/validated-input-de/amazon.xml
+            --gzip build/validated-input-de/amazon.xml.gz
+            --min-channels 10
+            --min-programmes 1500
+            --require-display-names
+            --required-active-channel AmazonPrime.de.das-erste
+            --required-active-channel AmazonPrime.de.zdf
+            --required-active-channel AmazonPrime.de.ndr-niedersachsen
+            --required-active-channel AmazonPrime.de.br-sued
+            --required-active-channel AmazonPrime.de.wdr-koeln
+            --required-active-channel AmazonPrime.de.hr
+            --required-active-channel AmazonPrime.de.rbb-berlin
+            --required-active-channel AmazonPrime.de.mdr-sachsen
+            --required-active-channel AmazonPrime.de.swr-bw
+            --required-active-channel AmazonPrime.de.radio-bremen-tv
+            --required-active-channel AmazonPrime.de.sr-fernsehen
+          )
+          if [[ -f epg/amazon.xml.gz ]]; then
+            mkdir -p build/baseline
+            gzip -dc epg/amazon.xml.gz > build/baseline/amazon.xml
+            amazon_args+=(
+              --baseline build/baseline/amazon.xml
+              --min-baseline-programme-ratio 0.60
+              --min-baseline-active-channel-ratio 0.70
+            )
+          fi
+          python scripts/validate_epg.py --skip-pre-validation-cleanup "${amazon_args[@]}"
+          python scripts/validate_channel_namespace.py \
+            build/validated-input-de/amazon.xml \
+            --require-prefix AmazonPrime.de.
+
+      - name: Reconcile Germany ownership and canonical Last Known Good
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/release-input-de
+          cp build/validated-input-de/de.xml.gz build/release-input-de/
+          cp build/validated-input-de/{samsung,pluto,amazon,magenta}.xml.gz build/release-input-de/
+          python scripts/reconcile_release.py --region DE --source build/release-input-de --output build/reconciled-de --baseline epg
+          test_args=(--test-build)
+          python scripts/release_bundle.py "${test_args[@]}" --region DE --source build/reconciled-de --output build/release-de
+
+      - name: Preserve Germany reconciliation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: de-reconciliation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/reconciled-de/*.json
+            build/reconciled-de/*.jsonl
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Upload immutable Germany producer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: epg-live-test-de-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/release-de/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+      - name: Audit continuous programme freshness of reconciled DE products
+        if: ${{ !cancelled() }}
+        run: python scripts/audit_programme_freshness.py --region DE --directory build/reconciled-de --report build/live-de-freshness.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-de-freshness
+          path: build/live-de-freshness.json
+          if-no-files-found: error
+          retention-days: 30
+  usa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Fetch current USA metadata and FAST identity lists
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build/usa build/usa-baseline
+          mkdir -p build/usa/input/fast build/usa/output build/usa/work
+
+          curl --retry 3 --connect-timeout 15 --max-time 120 -fsSL \
+            https://raw.githubusercontent.com/iptv-org/database/master/data/channels.csv \
+            -o build/usa/input/channels.csv
+          curl --retry 3 --connect-timeout 15 --max-time 120 -fsSL \
+            https://raw.githubusercontent.com/iptv-org/database/master/data/logos.csv \
+            -o build/usa/input/logos.csv
+          curl --retry 3 --connect-timeout 15 --max-time 120 -fsSL \
+            https://iptv-org.github.io/iptv/countries/us.m3u \
+            -o build/usa/input/us.m3u
+
+          for name in us_pluto us_samsung us_plex us_roku us_xumo; do
+            url="https://raw.githubusercontent.com/iptv-org/iptv/master/streams/${name}.m3u"
+            out="build/usa/input/fast/${name}.m3u"
+            if ! curl --retry 2 --connect-timeout 10 --max-time 60 -fsSL "$url" -o "$out"; then
+              rm -f "$out"
+              echo "Optional FAST identity list unavailable: ${name}.m3u"
+            fi
+          done
+
+      - name: Build compact active-only USA guides
+        run: |
+          python scripts/build_us_epgs.py \
+            --channels-csv build/usa/input/channels.csv \
+            --logos-csv build/usa/input/logos.csv \
+            --country-playlist build/usa/input/us.m3u \
+            --national-patterns config/us-national-patterns.txt \
+            --fast-playlist-dir build/usa/input/fast \
+            --config config/us-epg.json \
+            --output-dir build/usa/output \
+            --report build/usa/usa-coverage.csv \
+            --mapping-report build/usa/usa-channel-mapping.csv \
+            --unmapped-report build/usa/usa-unmapped-channels.csv \
+            --work-dir build/usa/work
+
+      - name: Apply verified exact USA logo identities before normalization
+        run: |
+          python scripts/enrich_epg_logos.py \
+            --channels-csv build/usa/input/channels.csv \
+            --logos-csv build/usa/input/logos.csv \
+            --report build/usa/logo-coverage.csv \
+            build/usa/output/usa.xml \
+            build/usa/output/usa-sports.xml \
+            build/usa/output/usa-local.xml \
+            build/usa/output/usa-fast.xml
+
+      - name: Normalize USA XMLTV for TiviMate
+        run: |
+          python scripts/normalize_tivimate_xmltv.py \
+            --coverage build/usa/usa-coverage.csv \
+            build/usa/output/usa.xml \
+            build/usa/output/usa-sports.xml \
+            build/usa/output/usa-local.xml \
+            build/usa/output/usa-fast.xml
+
+      - name: Preserve rejected normalization records for diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: usa-normalization-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/usa/output/*.rejected.jsonl
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Validate USA XMLTV outputs and Last Known Good
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/usa-baseline
+
+          validate_one() {
+            local stem="$1"
+            local min_channels="$2"
+            local min_programmes="$3"
+            local xml="build/usa/output/${stem}.xml"
+            local gz="${xml}.gz"
+            local baseline_gz="epg/${stem}.xml.gz"
+            local baseline_xml="build/usa-baseline/${stem}.xml"
+
+            args=(
+              "$xml"
+              --gzip "$gz"
+              --min-channels "$min_channels"
+              --min-programmes "$min_programmes"
+              --require-display-names
+              --require-programme-titles
+              --reject-empty-icons
+              --skip-pre-validation-cleanup
+            )
+
+            if [[ -f "$baseline_gz" ]]; then
+              gzip -dc "$baseline_gz" > "$baseline_xml"
+              args+=(
+                --baseline "$baseline_xml"
+                --min-baseline-programme-ratio 0.55
+                --min-baseline-active-channel-ratio 0.65
+              )
+            fi
+
+            python scripts/validate_epg.py "${args[@]}"
+          }
+
+          validate_one usa 100 5000
+          validate_one usa-sports 100 5000
+          validate_one usa-local 1000 100000
+          validate_one usa-fast 100 5000
+
+      - name: Reconcile USA identities and canonical Last Known Good
+        run: |
+          python scripts/reconcile_release.py --region USA --source build/usa/output --output build/reconciled-usa --mapping build/usa/usa-channel-mapping.csv --baseline epg --baseline-mapping reports/usa-channel-mapping.csv
+          cp build/reconciled-usa/usa-coverage.csv build/usa/usa-coverage.csv
+          cp build/reconciled-usa/usa-channel-mapping.csv build/usa/usa-channel-mapping.csv
+
+      - name: Preserve USA reconciliation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: usa-reconciliation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/reconciled-usa/*.json
+            build/reconciled-usa/*.jsonl
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Run USA cross-file quality and mapping gate
+        run: |
+          python scripts/audit_usa_epgs.py \
+            --main build/reconciled-usa/usa.xml \
+            --sports build/reconciled-usa/usa-sports.xml \
+            --local build/reconciled-usa/usa-local.xml \
+            --fast build/reconciled-usa/usa-fast.xml \
+            --coverage build/usa/usa-coverage.csv \
+            --mapping build/usa/usa-channel-mapping.csv \
+            --playlist build/usa/input/us.m3u \
+            --summary build/usa/usa-quality-audit.json \
+            --min-playlist-mapped 400
+
+      - name: Seal USA producer release after all validation
+        shell: bash
+        run: |
+          test_args=(--test-build)
+          python scripts/release_bundle.py "${test_args[@]}" --region USA --source build/reconciled-usa --output build/release-usa --mapping build/usa/usa-channel-mapping.csv
+
+      - name: Upload immutable USA producer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: epg-live-test-usa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/release-usa/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+      - name: Audit continuous programme freshness of reconciled USA products
+        if: ${{ !cancelled() }}
+        run: python scripts/audit_programme_freshness.py --region USA --directory build/reconciled-usa --report build/live-usa-freshness.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-usa-freshness
+          path: build/live-usa-freshness.json
+          if-no-files-found: error
+          retention-days: 30
