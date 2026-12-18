@@ -1,13 +1,17 @@
 """Offline contract tests for the HTTPS logo response gate."""
+import gzip
 import io
 import base64
-import urllib.error
+import json
 import sys
+import tempfile
+import urllib.error
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import audit_logo_reachability as audit
 from audit_logo_reachability import check_url
 from audit_public_logo_decode import ImageDecodeError, decode_image
 
@@ -79,7 +83,7 @@ class LogoReachabilityTests(unittest.TestCase):
             b"error code: 502\n", content_type="text/plain")
         png = FakeResponse(b"\x89PNG\r\n\x1a\n" + bytes(64))
         with patch("urllib.request.urlopen", side_effect=[gateway_error, png]) as opened, \
-                patch("time.sleep") as sleep:
+                patch("time.sleep") as sleep, patch("random.uniform", return_value=1):
             result = check_url(url)
         self.assertTrue(result["ok"])
         self.assertEqual(opened.call_count, 2)
@@ -104,7 +108,7 @@ class LogoReachabilityTests(unittest.TestCase):
         limited = urllib.error.HTTPError(url, 429, "Rate limited", {}, io.BytesIO())
         png = FakeResponse(b"\x89PNG\r\n\x1a\n" + bytes(64))
         with patch("urllib.request.urlopen", side_effect=[limited, png]) as opened, \
-                patch("time.sleep") as sleep:
+                patch("time.sleep") as sleep, patch("random.uniform", return_value=0):
             result = check_url(url)
         self.assertTrue(result["ok"])
         self.assertEqual(opened.call_count, 2)
@@ -116,16 +120,84 @@ class LogoReachabilityTests(unittest.TestCase):
                                          {"Retry-After": "12"}, io.BytesIO())
         png = FakeResponse(bytes.fromhex("89504e470d0a1a0a") + bytes(64))
         with patch("urllib.request.urlopen", side_effect=[limited, png]), \
-                patch("time.sleep") as sleep:
+                patch("time.sleep") as sleep, patch("random.uniform", return_value=0):
             result = check_url(url)
         self.assertTrue(result["ok"])
         sleep.assert_called_once_with(12.0)
+
+    def test_persistent_rate_limit_is_retryable_not_a_permanent_logo_failure(self):
+        url = "https://assets.example.org/logo.png"
+        limited = urllib.error.HTTPError(url, 429, "Rate limited", {}, io.BytesIO())
+        with patch("urllib.request.urlopen", side_effect=limited), \
+                patch("time.sleep"), patch("random.uniform", return_value=0):
+            result = check_url(url, retries=0)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "rate_limited")
+        self.assertTrue(result["retryable"])
+
+    def test_full_decode_uses_the_same_single_response_body(self):
+        url = "https://assets.example.org/logo.png"
+        body = b"\x89PNG\r\n\x1a\n" + bytes(1024)
+        response = FakeResponse(body)
+        decoded = []
+        with patch("urllib.request.urlopen", return_value=response) as opened:
+            result = check_url(url, decode_image=lambda data, mime: decoded.append((data, mime)))
+        self.assertTrue(result["ok"])
+        opened.assert_called_once()
+        self.assertEqual(decoded, [(body, "image/png")])
+
+    def test_duplicate_logo_urls_are_downloaded_and_decoded_once_per_audit(self):
+        url = "https://assets.example.org/logo.png"
+        xml = (f'<tv><channel id="one"><icon src="{url}"/></channel>'
+               f'<channel id="two"><icon src="{url}"/></channel></tv>').encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with gzip.open(directory / "de.xml.gz", "wb") as stream:
+                stream.write(xml)
+            report = directory / "report.json"
+            argv = ["audit_logo_reachability.py", "--directory", str(directory),
+                    "--report", str(report)]
+            response = FakeResponse(b"\x89PNG\r\n\x1a\n" + bytes(64))
+            decoded = []
+            with patch.object(audit, "PRODUCTS", {"de": "DE-MASTER"}), \
+                    patch.object(audit, "OPTIONAL", set()), \
+                    patch.object(sys, "argv", argv), \
+                    patch("urllib.request.urlopen", return_value=response) as opened:
+                audit.main(decode_image=lambda data, mime: decoded.append((data, mime)))
+            opened.assert_called_once()
+            self.assertEqual(len(decoded), 1)
+            self.assertEqual(json.loads(report.read_text())["unique_urls_checked"], 1)
+
+    def test_retryable_failure_remains_unverified_with_advisory_gaps(self):
+        url = "https://assets.example.org/logo.png"
+        xml = f'<tv><channel id="one"><icon src="{url}"/></channel></tv>'.encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with gzip.open(directory / "de.xml.gz", "wb") as stream:
+                stream.write(xml)
+            report = directory / "report.json"
+            argv = ["audit_logo_reachability.py", "--directory", str(directory),
+                    "--report", str(report), "--allow-logo-gaps"]
+            limited = {"url": url, "ok": False, "reason": "rate_limited",
+                       "http_status": 429, "retryable": True}
+            with patch.object(audit, "PRODUCTS", {"de": "DE-MASTER"}), \
+                    patch.object(audit, "OPTIONAL", set()), \
+                    patch.object(audit, "check_url", return_value=limited), \
+                    patch.object(sys, "argv", argv), self.assertRaises(SystemExit) as exc:
+                audit.main()
+            self.assertEqual(exc.exception.code, 2)
+            result = json.loads(report.read_text())
+            self.assertEqual(result["status"], "inconclusive")
+            self.assertEqual(result["release_blockers"]["unverified_urls"][0]["reason"],
+                             "rate_limited")
+            self.assertEqual(
+                result["documented_usa_logo_debt"]["affected_channels"], {})
 
     def test_wikimedia_403_retried_but_never_silenced(self):
         url = "https://upload.wikimedia.org/wikipedia/commons/ab.png"
         blocked = urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO())
         with patch("urllib.request.urlopen", side_effect=blocked) as opened, \
-                patch("time.sleep") as sleep:
+                patch("time.sleep") as sleep, patch("random.uniform", return_value=0):
             result = check_url(url, retries=2)
         self.assertEqual(result["http_status"], 403)
         self.assertEqual(result["reason"], "http_error")

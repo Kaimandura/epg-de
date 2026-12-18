@@ -26,7 +26,7 @@ USA_PRODUCTS = {"USA-MASTER", "USA-LOCAL", "USA-FAST", "USA-SPORTS"}
 
 
 def load_usa_logo_debt(path):
-    """Allow only previously measured USA logo absences, never invalid XMLTV."""
+    """Load historical USA logo counts for reporting; they never waive failures."""
     if path is None:
         return {}
     policy = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -109,7 +109,7 @@ def audit(directory, layout="source", usa_logo_debt=None, allow_logo_gaps=False)
     limits = load_usa_logo_debt(usa_logo_debt)
     result = {}
     failures = []
-    deferred = {}
+    documented = {}
     for stem, label in PRODUCTS.items():
         path = directory / (f"{stem}.xml.gz" if layout == "source" else f"{label}.xml.gz")
         if not path.is_file():
@@ -123,23 +123,25 @@ def audit(directory, layout="source", usa_logo_debt=None, allow_logo_gaps=False)
             record = inspect(path)
             issues = record["issues"]
             hard_issues = [issue for issue in issues
-                           if not ((allow_logo_gaps or label in limits) and issue["type"] == "missing_logo")]
+                           if not (allow_logo_gaps and issue["type"] == "missing_logo")]
             missing = record["missing_logos"]
             if label in limits:
-                deferred[label] = {"missing_logos": missing, "ceiling": limits[label]}
-                if missing > limits[label] and not allow_logo_gaps:
-                    hard_issues.append({"type": "usa_logo_debt_increased", "channel": ""})
+                documented[label] = {
+                    "missing_logos": missing,
+                    "historical_ceiling": limits[label],
+                    "above_historical_ceiling": missing > limits[label],
+                }
             record["hard_issue_count"] = len(hard_issues)
-            record["deferred_logo_issues"] = missing if allow_logo_gaps or label in limits else 0
+            record["documented_logo_issues"] = missing if label in limits else 0
             record["status"] = ("invalid" if hard_issues
-                                else "logo_debt" if (allow_logo_gaps or label in limits) and missing else "ok")
+                                else "logo_debt" if allow_logo_gaps and missing else "ok")
             result[label] = record
             if hard_issues:
                 failures.append(f"{label}: {len(hard_issues)} release-blocking errors")
         except (OSError, EOFError, ET.ParseError, ValueError) as exc:
             result[label] = {"status": "corrupt", "error": str(exc)}
             failures.append(f"{label}: {exc}")
-    return {"products": result, "failures": failures, "usa_logo_debt": deferred,
+    return {"products": result, "failures": failures, "usa_logo_debt": documented,
             "logo_policy": "advisory" if allow_logo_gaps else "strict",
             "status": "failed" if failures else "passed_with_logo_warnings"
             if allow_logo_gaps and any(r.get("missing_logos", 0) for r in result.values()) else "passed"}
@@ -149,7 +151,11 @@ def main():
     parser.add_argument("--directory", type=Path, default=Path("epg"))
     parser.add_argument("--layout", choices=("source", "pages"), default="source")
     parser.add_argument("--report", type=Path, required=True)
-    parser.add_argument("--usa-logo-debt", type=Path, help="Pin acceptable historical USA-only logo deficits")
+    parser.add_argument(
+        "--usa-logo-debt",
+        type=Path,
+        help="Document historical USA logo counts without exempting missing logos",
+    )
     parser.add_argument("--allow-logo-gaps", action="store_true", help="Report missing logos without blocking valid EPG data")
     args = parser.parse_args()
     report = audit(args.directory, args.layout, args.usa_logo_debt, args.allow_logo_gaps)

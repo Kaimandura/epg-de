@@ -95,8 +95,17 @@ def choose(group, region, official):
                 'DE-MASTER.xml.gz': 2, 'DE-SAMSUNG.xml.gz': 3, 'DE-AMAZON.xml.gz': 4}
         return (rank[c.file], c.id not in MAGENTA_REQUIRED, '@HD' not in c.id, -c.count, c.id)
     winner = min(group, key=score)
+    if region == 'DE' and winner.file == 'DE-MASTER.xml.gz':
+        samsung_copy = next((c for c in group
+                             if c.file == 'DE-SAMSUNG.xml.gz' and c.id == winner.id), None)
+        if samsung_copy is not None:
+            if samsung_copy.records != winner.records:
+                raise ValueError(f'conflicting MASTER and SAMSUNG schedules for {winner.id}')
+            winner = samsung_copy
     targets = [winner.file]
-    if region == 'DE' and winner.file != 'DE-MASTER.xml.gz' and any(c.file == 'DE-MASTER.xml.gz' for c in group):
+    if (region == 'DE' and winner.file != 'DE-MASTER.xml.gz'
+            and (winner.file == 'DE-SAMSUNG.xml.gz'
+                 or any(c.file == 'DE-MASTER.xml.gz' for c in group))):
         targets.append('DE-MASTER.xml.gz')
     return winner, targets
 

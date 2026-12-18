@@ -45,13 +45,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/stage_release.py --output build/pages --workspace build/producer-artifacts
-      - name: Verify exact Pages XMLTV artifacts and report logo gaps
+      - name: Strictly verify exact Pages XMLTV artifacts
         run: |
-          python scripts/audit_all_epg_products.py --allow-logo-gaps \
+          python scripts/audit_all_epg_products.py \
             --directory build/pages --layout pages --usa-logo-debt config/usa-logo-debt-policy.json --report build/pages-quality.json
-      - name: Audit live Pages logos (availability warnings allowed)
+      - name: Strictly audit live Pages logos
         run: |
-          python scripts/audit_logo_reachability.py --allow-logo-gaps \
+          python scripts/audit_logo_reachability.py \
             --directory build/pages --layout pages --usa-logo-debt config/usa-logo-debt-policy.json --report build/pages-logo-reachability.json
       - name: Preserve independent Pages logo quality evidence
         if: always()

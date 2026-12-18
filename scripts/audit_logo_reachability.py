@@ -4,25 +4,52 @@ import argparse
 import csv
 import gzip
 import json
+import random
 import ssl
 import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import nullcontext
-from threading import BoundedSemaphore
+from email.utils import parsedate_to_datetime
+from threading import BoundedSemaphore, Lock
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from audit_all_epg_products import PRODUCTS, OPTIONAL, load_usa_logo_debt
 
-WIKIMEDIA_SLOTS = BoundedSemaphore(1)
 AUDIT_AGENT = "EPG-DE-Logo-Audit/1.2 (https://github.com/Kaimandura/epg-de; public-logo-check)"
 
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml")
 SIGNATURES = (bytes.fromhex("89504e470d0a1a0a"), bytes.fromhex("ffd8ff"), b"RIFF", b"GIF87a", b"GIF89a")
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
+_HOST_SLOTS = {}
+_HOST_SLOTS_LOCK = Lock()
+
+
+def host_slot(host):
+    with _HOST_SLOTS_LOCK:
+        if host not in _HOST_SLOTS:
+            _HOST_SLOTS[host] = BoundedSemaphore(1 if host in {
+                "upload.wikimedia.org", "thumb.wikimedia.org"} else 2)
+        return _HOST_SLOTS[host]
+
+
+def retry_delay(headers, attempt):
+    retry_after = headers.get("Retry-After") if headers else None
+    if retry_after:
+        try:
+            return max(0.0, float(retry_after)) + random.uniform(0.0, 0.5)
+        except (TypeError, ValueError):
+            try:
+                date = parsedate_to_datetime(retry_after)
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=timezone.utc)
+                return max(0.0, (date - datetime.now(timezone.utc)).total_seconds()) + random.uniform(0.0, 0.5)
+            except (TypeError, ValueError, OverflowError):
+                pass
+    return random.uniform(0.5, 1.0) * min(2 ** (attempt + 1), 8)
 
 
 def check_url(url, timeout=10, retries=2, decode_image=None):
@@ -41,19 +68,15 @@ def check_url(url, timeout=10, retries=2, decode_image=None):
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         return fail("non_https_or_credentials")
 
-    transient = {429, 500, 502, 503, 504}
-    # Wikimedia asks automated consumers to identify themselves and to use
-    # no more than three simultaneous requests (see its User-Agent policy).
-    # Other providers may use the normal worker pool.
-    is_wikimedia = (parsed.hostname == "upload.wikimedia.org"
-                    or parsed.hostname == "thumb.wikimedia.org")
+    transient = {408, 425, 429, 500, 502, 503, 504}
+    slot = host_slot(parsed.hostname.lower())
     for attempt in range(retries + 1):
         req = urllib.request.Request(
             url,
             headers={"User-Agent": AUDIT_AGENT, "Accept": "image/*"},
         )
         try:
-            with (WIKIMEDIA_SLOTS if is_wikimedia else nullcontext()):
+            with slot:
                 with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as response:
                     final = urlsplit(response.geturl())
                     if final.scheme != "https" or final.username or final.password:
@@ -74,12 +97,13 @@ def check_url(url, timeout=10, retries=2, decode_image=None):
                     gateway_error = sample.strip().lower()
                     if gateway_error in {b"error code: 502", b"error code: 503", b"error code: 504"}:
                         if attempt < retries:
-                            time.sleep(min(2 ** (attempt + 1), 8))
+                            time.sleep(retry_delay(response.headers, attempt))
                             continue
                         return {
                             **fail("upstream_gateway_error", response.status),
                             "content_type": mime,
                             "final_url": response.geturl(),
+                            "retryable": True,
                         }
                     if mime not in IMAGE_TYPES:
                         return {
@@ -110,22 +134,22 @@ def check_url(url, timeout=10, retries=2, decode_image=None):
                             }
                     return {"url": url, "ok": True, "http_status": response.status, "content_type": mime}
         except urllib.error.HTTPError as exc:
-            # Wikimedia may respond with 403 when temporarily throttling
-            # automated image requests. A repeated 403 still fails closed.
+            is_wikimedia = parsed.hostname.lower() in {
+                "upload.wikimedia.org", "thumb.wikimedia.org"}
             if (exc.code in transient or (is_wikimedia and exc.code == 403)) and attempt < retries:
-                retry_after = (exc.headers.get("Retry-After") if exc.headers else None)
-                try:
-                    delay = min(max(float(retry_after), 1.0), 30.0) if retry_after else min(2 ** (attempt + 1), 8)
-                except (ValueError, TypeError):
-                    delay = min(2 ** (attempt + 1), 8)
-                time.sleep(delay)
+                time.sleep(retry_delay(exc.headers, attempt))
                 continue
+            if exc.code == 429:
+                return {**fail("rate_limited", exc.code), "retryable": True}
+            if exc.code in transient:
+                return {**fail("upstream_transient_error", exc.code), "retryable": True}
             return fail("http_error", exc.code)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
             if attempt < retries:
-                time.sleep(min(2 ** attempt, 2))
+                time.sleep(retry_delay(None, attempt))
                 continue
-            return fail(type(exc).__name__)
+            return {**fail("network_error"), "detail": f"{type(exc).__name__}: {exc}",
+                    "retryable": True}
     raise AssertionError("unreachable retry state")
 
 
@@ -160,7 +184,11 @@ def main(decode_image=None):
     parser.add_argument("--overrides", type=Path, help="Audit every configured replacement asset separately")
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--gap-csv", type=Path, help="Write exact channel/product logo gaps for repair")
-    parser.add_argument("--usa-logo-debt", type=Path, help="Track known USA-only logo deficits without blocking verified XMLTV")
+    parser.add_argument(
+        "--usa-logo-debt",
+        type=Path,
+        help="Document historical USA logo counts without exempting missing or broken logos",
+    )
     parser.add_argument("--allow-logo-gaps", action="store_true", help="Report unavailable images as warnings; retain missing-feed and unsafe-URL failures")
     args = parser.parse_args()
     if args.overrides:
@@ -194,30 +222,26 @@ def main(decode_image=None):
     limits = load_usa_logo_debt(args.usa_logo_debt)
     if args.overrides and limits:
         raise ValueError("USA logo debt is not allowed for the mandatory replacement asset gate")
-    # A broken URL is an unusable logo, not free debt. Count the union of
-    # missing and invalid USA channel identities against the pinned ceiling.
-    # A single failed URL may serve hundreds of channels.
+    # Keep historical counts as diagnostics only; every missing or broken logo
+    # remains a release blocker regardless of the recorded baseline.
     debt_channels = {product: set() for product in limits}
-    hard_missing = [item for item in missing if item.get("product") not in limits
-                    or item.get("reason") != "missing_logo"]
+    hard_missing = list(missing)
     for item in missing:
         if item.get("product") in limits and item.get("reason") == "missing_logo":
             debt_channels[item["product"]].add(item.get("channel"))
     hard_failures = []
-    deferred_failures = []
+    documented_failures = []
+    unverified_failures = []
     for check in checks:
+        if check.get("retryable"):
+            unverified_failures.append(check)
+            continue
         products = {item.get("product") for item in check["channels"]}
-        if (limits and products <= set(limits)
-                and check["reason"] not in {"non_https_or_credentials", "unsafe_redirect"}):
-            deferred_failures.append(check)
+        if limits and products <= set(limits):
+            documented_failures.append(check)
             for channel in check["channels"]:
                 debt_channels[channel["product"]].add(channel.get("channel"))
-        else:
-            hard_failures.append(check)
-    extra_debt = {product: len(channels) for product, channels in debt_channels.items()
-                  if len(channels) > limits[product]}
-    if extra_debt:
-        hard_missing.append({"reason": "usa_logo_debt_increased", "counts": extra_debt})
+        hard_failures.append(check)
     if args.allow_logo_gaps:
         hard_missing = [item for item in hard_missing
                         if item.get("reason") not in {"missing_logo", "usa_logo_debt_increased"}]
@@ -228,12 +252,20 @@ def main(decode_image=None):
               "unique_urls_checked": len(usage),
               "missing": missing, "failed_urls": checks,
               "failure_counts": dict(sorted(reasons.items())),
-              "deferred_usa": {"missing": [item for item in missing if item.get("product") in limits],
-                               "failed_urls": deferred_failures,
-                               "affected_channels": {product: len(channels) for product, channels in debt_channels.items()},
-                               "limits": limits},
-              "release_blockers": {"missing": hard_missing, "failed_urls": hard_failures},
+              "documented_usa_logo_debt": {
+                  "missing": [item for item in missing if item.get("product") in limits],
+                  "failed_urls": documented_failures,
+                  "affected_channels": {product: len(channels) for product, channels in debt_channels.items()},
+                  "historical_ceilings": limits,
+                  "above_historical_ceiling": {
+                      product: len(channels) > limits[product]
+                      for product, channels in debt_channels.items()
+                  },
+              },
+              "release_blockers": {"missing": hard_missing, "failed_urls": hard_failures,
+                                   "unverified_urls": unverified_failures},
               "status": "failed" if hard_missing or hard_failures else
+              "inconclusive" if unverified_failures else
               "passed_with_logo_warnings" if args.allow_logo_gaps and (missing or checks) else "passed"}
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -251,11 +283,14 @@ def main(decode_image=None):
             writer = csv.DictWriter(handle, fieldnames=("product", "channel", "reason", "url"))
             writer.writeheader()
             writer.writerows(rows)
-    print(f"Logo audit: checked={len(usage)} missing={len(missing)} invalid={len(checks)} status={report['status']}")
+    print(f"Logo audit: checked={len(usage)} missing={len(missing)} invalid={len(checks)} "
+          f"unverified={len(unverified_failures)} status={report['status']}")
     for check in checks:
         print("Failed logo: " + json.dumps(check, ensure_ascii=True))
     if hard_missing or hard_failures:
         raise SystemExit(1)
+    if unverified_failures:
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

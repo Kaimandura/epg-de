@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full image decoding adapter for the public logo audit."""
+"""Full image decoding adapter for the independent public logo audit."""
 import io
 import re
 import xml.etree.ElementTree as ET
