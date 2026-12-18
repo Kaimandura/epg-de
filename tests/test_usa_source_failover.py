@@ -105,6 +105,40 @@ class UsaSourceFailoverTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, reason):
                     build_us_epgs.validate_usa_source_schedule(path, now=NOW)
 
+    def test_ignores_channels_outside_their_product_output_window(self):
+        root = ET.Element("tv")
+        for channel_id, name in (
+            ("national.us", "National News"),
+            ("local.us", "KABC 7"),
+        ):
+            channel = ET.SubElement(root, "channel", id=channel_id)
+            ET.SubElement(channel, "display-name").text = name
+        schedules = (
+            ("national.us", NOW - timedelta(hours=1)),
+            ("local.us", NOW + timedelta(days=5)),
+        )
+        for channel_id, begin in schedules:
+            for index in range(30):
+                stop = begin + timedelta(hours=1)
+                programme = ET.SubElement(
+                    root,
+                    "programme",
+                    channel=channel_id,
+                    start=begin.strftime("%Y%m%d%H%M%S %z"),
+                    stop=stop.strftime("%Y%m%d%H%M%S %z"),
+                )
+                ET.SubElement(programme, "title").text = f"{channel_id} programme {index}"
+                begin = stop
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.xml.gz"
+            path.write_bytes(gzip.compress(ET.tostring(root), mtime=0))
+            build_us_epgs.validate_usa_source_schedule(
+                path,
+                now=NOW,
+                channel_categories={"national.us": "main", "local.us": "local"},
+                future_days={"main": 7, "local": 3},
+            )
+
     def test_download_falls_back_when_primary_schedule_is_inadequate(self):
         responses = [FakeResponse(xmltv_bytes(hours=12)), FakeResponse(xmltv_bytes())]
         with tempfile.TemporaryDirectory() as directory, patch(

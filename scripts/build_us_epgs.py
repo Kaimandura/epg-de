@@ -434,10 +434,13 @@ def validate_usa_source_schedule(
     max_gap_hours: int = 6,
     max_future_days: int = 7,
     now: datetime | None = None,
+    channel_categories: dict[str, str] | None = None,
+    future_days: dict[str, int] | None = None,
 ) -> None:
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
+    source_window_end = now + timedelta(days=max_future_days)
     channel_ids: set[str] = set()
     schedules: dict[str, list[ET.Element]] = defaultdict(list)
     try:
@@ -469,8 +472,18 @@ def validate_usa_source_schedule(
                     raise RuntimeError(f"source has invalid programme interval for {channel_id}")
                 if not (element.findtext("title") or "").strip():
                     raise RuntimeError(f"source has untitled programme for {channel_id}")
-                source_window_end = now + timedelta(days=max_future_days)
-                if stop is not None and stop > now and start < source_window_end:
+                category = (channel_categories or {}).get(channel_id)
+                if channel_categories is not None and category is None:
+                    root.clear()
+                    continue
+                category_window_end = now + timedelta(
+                    days=(future_days or {}).get(category, max_future_days)
+                )
+                if (
+                    stop is not None
+                    and stop > now
+                    and start < min(source_window_end, category_window_end)
+                ):
                     schedules[channel_id].append(deepcopy(element))
                 root.clear()
     except (OSError, ET.ParseError) as exc:
@@ -1131,17 +1144,32 @@ def main() -> int:
 
     args.work_dir.mkdir(parents=True, exist_ok=True)
     source_path = args.work_dir / "usa-source.xml.gz"
+    def validate_source(path: Path) -> None:
+        _candidate_channels, candidate_categories = collect_channels(
+            path,
+            metadata,
+            logos,
+            fast_ids,
+            sports_patterns,
+            fast_patterns,
+            national_patterns,
+        )
+        validate_usa_source_schedule(
+            path,
+            min_future_hours=int(config.get("min_future_hours", 24)),
+            max_gap_hours=int(config.get("max_schedule_gap_hours", 6)),
+            max_future_days=max(future_days.values(), default=7),
+            channel_categories=candidate_categories,
+            future_days=future_days,
+        )
+
     source_url, source_bytes = download_source(
         source_urls,
         source_path,
         timeout,
         retries,
         max_source_bytes,
-        validator=lambda path: validate_usa_source_schedule(
-            path,
-            min_future_hours=int(config.get("min_future_hours", 24)),
-            max_gap_hours=int(config.get("max_schedule_gap_hours", 6)),
-        ),
+        validator=validate_source,
     )
     print(f"USA source downloaded: {source_url} ({source_bytes} bytes)")
 
