@@ -72,9 +72,30 @@ class PublicLogoDecodeTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["reason"], "not_image_bytes")
 
-    def test_rejects_content_type_that_does_not_match_image_format(self):
-        with self.assertRaisesRegex(ImageDecodeError, "declared image/png"):
-            decode_image(raster_bytes("JPEG"), "image/png")
+    def test_accepts_fully_decoded_jpeg_served_as_png(self):
+        from unittest.mock import patch
+        from audit_logo_reachability import check_url
+
+        class FakeResponse:
+            status = 200
+            headers = {"Content-Type": "image/png"}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def geturl(self): return "https://assets.example/logo.png"
+            def read(self, length): return raster_bytes("JPEG")[:length]
+
+        with patch("urllib.request.urlopen", return_value=FakeResponse()):
+            result = check_url("https://assets.example/logo.png", decode_image=decode_image)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["content_type"], "image/png")
+
+    def test_rejects_corrupted_jpeg_served_as_png(self):
+        with self.assertRaises(ImageDecodeError):
+            decode_image(raster_bytes("JPEG")[:20], "image/png")
+
+    def test_rejects_other_content_type_format_mismatches(self):
+        with self.assertRaisesRegex(ImageDecodeError, "declared image/jpeg"):
+            decode_image(raster_bytes("PNG"), "image/jpeg")
 
 
 if __name__ == "__main__":
