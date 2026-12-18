@@ -11,6 +11,53 @@ from reconcile_release import reconcile, compare_lkg, regional_display_name
 
 
 class ReconciliationTests(unittest.TestCase):
+    def test_samsung_owned_channels_are_also_published_in_master(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            paths = {}
+            samsung_ids = ['SamsungTVPlus.de.one', 'SamsungTVPlus.at.two']
+            for label, stem in FILES['DE'].items():
+                path = base / stem
+                if label == 'DE-MAGENTA.xml.gz':
+                    ids = MAGENTA_REQUIRED
+                elif label == 'DE-SAMSUNG.xml.gz':
+                    ids = samsung_ids
+                else:
+                    ids = [label]
+                guide(path, ids)
+                paths[label] = path
+            report = reconcile(paths, base / 'out', 'DE')
+            self.assertEqual(report['status'], 'passed')
+            with gzip.open(base / 'out' / 'de.xml.gz', 'rb') as stream:
+                master = ET.parse(stream).getroot()
+            with gzip.open(base / 'out' / 'samsung.xml.gz', 'rb') as stream:
+                samsung = ET.parse(stream).getroot()
+            for channel_id in samsung_ids:
+                with self.subTest(channel_id=channel_id):
+                    self.assertIsNotNone(master.find(f'channel[@id="{channel_id}"]'))
+                    self.assertIsNotNone(samsung.find(f'channel[@id="{channel_id}"]'))
+                    master_programmes = [ET.tostring(p) for p in master.findall('programme')
+                                         if p.get('channel') == channel_id]
+                    samsung_programmes = [ET.tostring(p) for p in samsung.findall('programme')
+                                          if p.get('channel') == channel_id]
+                    self.assertEqual(len(master_programmes), 3)
+                    self.assertEqual(master_programmes, samsung_programmes)
+            self.assertIsNotNone(master.find('channel[@id="DE-MASTER.xml.gz"]'))
+
+    def test_conflicting_existing_master_and_samsung_schedules_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            paths = {}
+            for label, stem in FILES['DE'].items():
+                path = base / stem
+                ids = MAGENTA_REQUIRED if label == 'DE-MAGENTA.xml.gz' else [label]
+                if label in ('DE-MASTER.xml.gz', 'DE-SAMSUNG.xml.gz'):
+                    ids = ['SamsungTVPlus.de.one']
+                guide(path, ids, titles=['D', 'E', 'F'] if label == 'DE-SAMSUNG.xml.gz' else None)
+                paths[label] = path
+            with self.assertRaisesRegex(ValueError, 'conflicting MASTER and SAMSUNG schedules'):
+                reconcile(paths, base / 'out', 'DE')
+
     def test_regional_display_alias_preserves_metadata_and_is_idempotent(self):
         for region, original, expected in [
             ('USA', 'USA: 00s Replay', 'US • 00s Replay'),

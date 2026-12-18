@@ -1,9 +1,7 @@
-# Temporary logo deferral — 2026-11-25
+# USA logo-debt reporting
 
-The repository owner explicitly deferred missing/unavailable logos so that cosmetic image faults no longer prevent fresh EPG publication. This supersedes the earlier requirement that every logo availability fault block this repair.
+Historical USA logo counts are retained only to document the known repair queue. They do not exempt missing icons, broken URLs, invalid image bytes, or unverified logo assets from release criteria.
 
-Both the PR snapshot and production Pages workflow opt into `--allow-logo-gaps`. Audits continue to run and preserve all missing/failed image records. Their report status is `passed_with_logo_warnings` when image availability is the only problem; they do not falsely report all logos healthy. Without the option, the existing strict behavior and historical USA ceilings remain unchanged.
+The product inventory and live logo audit now run in strict mode for release snapshots and Pages artifacts. The policy report records observed missing counts against historical ceilings, while every missing or unusable logo remains a blocker. Diagnostic-only commands may still collect evidence, but production and release workflows must not opt into advisory logo handling.
 
-Missing feeds, XMLTV corruption, orphan references, invalid dates/durations, critical channels, unsafe logo URLs/redirects, provider identity, artifact provenance/hashes and final public-byte verification remain enforced. No broad `continue-on-error` is used. No programmes, channel IDs, logo URLs or existing quality limits are changed by this policy update.
-
-Validation: all 79 tests passed, including new tests proving that missing images and network failures are warnings while missing feeds, orphan programmes and unsafe URLs still fail. Real CI artifact roundtrip and public deployment are still required. Existing Samsung/Silverline coverage gates may expose separate source-data problems; this change does not claim those repaired.
+The current committed EPG snapshot has 301 USA channel identities without icons. Their repair is incomplete; no product-release claim should be made until strict inventory and live image validation both pass.
