@@ -12,6 +12,155 @@ concurrency:
   group: epg-live-candidate-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  silverline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select build profile
+        id: profile
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          REQUESTED_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          mode="fast"
+          if [[ "$EVENT_NAME" == "schedule" && "$EVENT_SCHEDULE" == "47 3 * * 0" ]]; then
+            mode="deep"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$REQUESTED_MODE" == "deep" ]]; then
+            mode="deep"
+          fi
+
+          if [[ "$mode" == "deep" ]]; then
+            rounds=6
+            workers=4
+            batch_size=30
+            grab_timeout=420
+            overall_timeout=12600
+          else
+            rounds=3
+            workers=3
+            batch_size=40
+            grab_timeout=180
+            overall_timeout=5400
+          fi
+
+          {
+            echo "mode=$mode"
+            echo "rounds=$rounds"
+            echo "workers=$workers"
+            echo "batch_size=$batch_size"
+            echo "grab_timeout=$grab_timeout"
+            echo "overall_timeout=$overall_timeout"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Build profile: $mode"
+          echo "rounds=$rounds workers=$workers batch_size=$batch_size grab_timeout=${grab_timeout}s overall_timeout=${overall_timeout}s"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Fetch current iptv-org sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf upstream build
+          mkdir -p upstream build/publish data epg reports
+          git clone --depth 1 https://github.com/iptv-org/epg.git upstream/epg
+          git clone --depth 1 https://github.com/iptv-org/database.git upstream/database
+          curl --retry 3 --connect-timeout 15 --max-time 60 -fsSL \
+            https://iptv-org.github.io/iptv/countries/de.m3u \
+            -o upstream/de.m3u || true
+
+      - name: Install epg grabber
+        working-directory: upstream/epg
+        run: npm ci
+
+      - name: Collect German and Germany-available channels
+        run: |
+          python scripts/collect_channels.py \
+            --epg-root upstream/epg \
+            --feeds-csv upstream/database/data/feeds.csv \
+            --playlist upstream/de.m3u \
+            --priority-file config/source-priority.txt \
+            --override-file config/channel-overrides.json \
+            --unmapped-report build/unmapped-de-channels.csv \
+            --candidates build/candidates.json \
+            --channels data/de-channels.xml
+
+      - name: Apply authoritative channel ID remaps
+        run: |
+          python scripts/remap_candidates.py \
+            --candidates build/candidates.json \
+            --remap-file config/channel-remaps.json \
+            --channels data/de-channels.xml
+
+      - name: Check Sky Sport channel identity regression
+        run: python -m unittest discover -s tests -p 'test_sky_channel_identity.py' -v
+
+      - name: Isolate FAST platform channel identities
+        run: |
+          python scripts/isolate_platform_candidates.py \
+            --candidates build/candidates.json \
+            --config config/platform-isolation.json \
+            --channels data/de-channels.xml
+
+      - name: Resolve only the exact Silverline channel ID through configured sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/priority
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          payload=json.loads(Path("build/candidates.json").read_text())
+          channels=payload["channels"]
+          candidates=channels.get("Silverline.de", [])
+          if not candidates:
+              raise SystemExit("Silverline.de has no identity-verified source candidates")
+          payload["channels"]={"Silverline.de": candidates}
+          Path("build/priority/silverline-candidates.json").write_text(json.dumps(payload))
+          print("Silverline source candidates:", [(row.get("attrs",{}).get("site"), row.get("attrs",{}).get("site_id")) for row in candidates])
+          PY
+      - name: Build live Silverline candidate with normal identity and failover validation
+        run: |
+          python scripts/build_epg.py \
+            --epg-root upstream/epg \
+            --candidates build/priority/silverline-candidates.json \
+            --output build/priority/silverline.xml \
+            --coverage build/priority/silverline-coverage.csv \
+            --days 3 --rounds 3 --min-programmes 4 --workers 1 --batch-size 1 \
+            --grab-timeout-seconds 180 --overall-timeout-seconds 900
+      - name: Require uninterrupted Silverline schedule starting now for 24 hours
+        run: |
+          python scripts/validate_epg.py --skip-pre-validation-cleanup \
+            build/priority/silverline.xml --gzip build/priority/silverline.xml.gz \
+            --min-channels 1 --min-programmes 4 --require-display-names \
+            --required-active-channel Silverline.de \
+            --required-contiguous-hours Silverline.de=24
+      - name: Preserve Silverline candidate and source evidence (not for publication)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: silverline-live-priority-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/priority/
+          if-no-files-found: warn
+          retention-days: 7
+
   de:
     runs-on: ubuntu-latest
     timeout-minutes: 300
@@ -164,25 +313,8 @@ jobs:
             build/publish/platforms/amazon.xml \
             build/publish/platforms/magenta.xml
 
-      - name: Quarantine invalid upstream records without changing valid metadata
-        shell: bash
-        run: |
-          set -euo pipefail
-          python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
-          for provider in samsung pluto amazon magenta; do
-            python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
-          done
-
-      - name: Preserve original invalid upstream records
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: de-source-quarantine-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            build/validated-input-de/*.json
-            build/validated-input-de/*.jsonl
-          if-no-files-found: warn
-          retention-days: 90
+      - name: Quarantine DE-MASTER independently before platform gates
+        run: python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
 
       - name: Validate final XMLTV, critical channels and Last Known Good
         shell: bash
@@ -250,6 +382,58 @@ jobs:
           python scripts/validate_channel_namespace.py \
             build/validated-input-de/de.xml \
             --forbid-id CrimeTime.us@SD
+
+      - name: Independently assess current DE-MASTER and Silverline coverage
+        if: ${{ !cancelled() && hashFiles('build/validated-input-de/de.xml.gz') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/priority
+          PYTHONPATH=scripts python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from audit_programme_freshness import audit_file
+          path=Path("build/validated-input-de/de.xml.gz")
+          result=audit_file(path, datetime.now(timezone.utc), 4, require_silverline=True)
+          Path("build/priority/master-freshness.json").write_text(json.dumps(result, indent=2))
+          print("DE-MASTER intermediate coverage:", result["fully_covered_channels"], "/", result["channels"])
+          print("Silverline coverage gap:", [x for x in result["gaps"] if x["channel"]=="Silverline.de"])
+          if result["status"]!="passed":
+              raise SystemExit("DE-MASTER freshness failed; see candidate artifact")
+          PY
+      - name: Preserve independently validated intermediate master data and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: de-master-priority-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/validated-input-de/de.xml.gz
+            build/validated-input-de/de.quarantine.json
+            build/validated-input-de/de.rejected.jsonl
+            build/publish/coverage.csv
+            build/priority/master-freshness.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Quarantine platform records without weakening other gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          for provider in samsung pluto amazon magenta; do
+            python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
+          done
+
+      - name: Preserve original invalid upstream records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: de-source-quarantine-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/validated-input-de/*.json
+            build/validated-input-de/*.jsonl
+          if-no-files-found: warn
+          retention-days: 90
 
       - name: Validate platform XMLTV subsets
         shell: bash
