@@ -316,72 +316,8 @@ jobs:
       - name: Quarantine DE-MASTER independently before platform gates
         run: python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
 
-      - name: Validate final XMLTV, critical channels and Last Known Good
-        shell: bash
-        run: |
-          set -euo pipefail
-          args=(
-            build/validated-input-de/de.xml
-            --gzip build/validated-input-de/de.xml.gz
-            --min-channels 25
-            --min-programmes 100
-            --require-display-names
-            --required-active-channel SkyCinemaBlockbuster.de@HD
-            --required-display-name "SkyCinemaBlockbuster.de@HD=Sky Cinema Blockbuster HD"
-            --required-active-channel SkyCinemaFeelgood.de@HD
-            --required-display-name "SkyCinemaFeelgood.de@HD=Sky Cinema Feelgood HD"
-            --required-active-channel SkyCinemaBlockbuster.de@Plus24HD
-            --required-display-name "SkyCinemaBlockbuster.de@Plus24HD=Sky Cinema Blockbuster HD +24"
-            --required-active-channel SkyCinemaFeelgood.de@Plus24HD
-            --required-display-name "SkyCinemaFeelgood.de@Plus24HD=Sky Cinema Feelgood HD +24"
-            --required-active-channel Silverline.de
-            --required-contiguous-hours Silverline.de=24
-            --required-active-channel SerienPlus.de@HD
-            --required-active-channel SerienPlus.de@SD
-            --required-active-channel OneTerra.de@SD
-            --required-active-channel CrimeTime.de@SD
-            --required-display-name "Silverline.de=Silverline"
-            --required-display-name "SerienPlus.de@HD=SERIEN+ HD"
-            --required-display-name "SerienPlus.de@SD=SERIEN+"
-            --required-display-name "SerienPlus.de@SD=Serien Plus"
-            --required-display-name "SerienPlus.de@SD=SerienPlus"
-            --required-display-name "OneTerra.de@SD=One TERRA"
-            --required-display-name "CrimeTime.de@SD=Crime Time"
-          )
-
-          baseline=""
-          if [[ -f epg/de.xml.gz ]]; then
-            mkdir -p build/baseline
-            python scripts/finalize_master_epg.py \
-              --input epg/de.xml.gz \
-              --output build/baseline/de.xml \
-              --config config/master-cleanup.json \
-              --report build/baseline/master-cleanup.csv \
-              --skip-fallback
-            baseline="build/baseline/de.xml"
-          elif [[ -f epg/de.xml ]]; then
-            mkdir -p build/baseline
-            python scripts/finalize_master_epg.py \
-              --input epg/de.xml \
-              --output build/baseline/de.xml \
-              --config config/master-cleanup.json \
-              --report build/baseline/master-cleanup.csv \
-              --skip-fallback
-            baseline="build/baseline/de.xml"
-          fi
-
-          if [[ -n "$baseline" ]]; then
-            args+=(
-              --baseline "$baseline"
-              --min-baseline-programme-ratio 0.60
-              --min-baseline-active-channel-ratio 0.70
-            )
-          fi
-
-          python scripts/validate_epg.py --skip-pre-validation-cleanup "${args[@]}"
-          python scripts/validate_channel_namespace.py \
-            build/validated-input-de/de.xml \
-            --forbid-id CrimeTime.us@SD
+      - name: Validate intermediate Master structure and required channels
+        run: bash scripts/validate_de_master.sh intermediate
 
       - name: Independently assess current DE-MASTER and Silverline coverage
         if: ${{ !cancelled() && hashFiles('build/validated-input-de/de.xml.gz') != '' }}
@@ -399,8 +335,7 @@ jobs:
           Path("build/priority/master-freshness.json").write_text(json.dumps(result, indent=2))
           print("DE-MASTER intermediate coverage:", result["fully_covered_channels"], "/", result["channels"])
           print("Silverline coverage gap:", [x for x in result["gaps"] if x["channel"]=="Silverline.de"])
-          if result["status"]!="passed":
-              raise SystemExit("DE-MASTER freshness failed; see candidate artifact")
+          # Intermediate evidence only. Final reconciliation enforces the same freshness gate.
           PY
       - name: Preserve independently validated intermediate master data and coverage
         if: always()
@@ -540,6 +475,7 @@ jobs:
           cp build/validated-input-de/de.xml.gz build/release-input-de/
           cp build/validated-input-de/{samsung,pluto,amazon,magenta}.xml.gz build/release-input-de/
           python scripts/reconcile_release.py --region DE --source build/release-input-de --output build/reconciled-de --baseline epg
+          bash scripts/validate_de_master.sh final
           test_args=(--test-build)
           python scripts/release_bundle.py "${test_args[@]}" --region DE --source build/reconciled-de --output build/release-de
 
@@ -551,6 +487,7 @@ jobs:
           path: |
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
+            build/final-master-validation/freshness.json
           if-no-files-found: warn
           retention-days: 90
 

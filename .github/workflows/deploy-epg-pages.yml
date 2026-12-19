@@ -49,6 +49,18 @@ jobs:
         run: |
           python scripts/audit_all_epg_products.py \
             --directory build/pages --layout pages --usa-logo-debt config/usa-logo-debt-policy.json --report build/pages-quality.json
+      - name: Require fresh final DE-MASTER and Silverline before deployment
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from audit_programme_freshness import audit_file
+          result=audit_file(Path("build/pages/DE-MASTER.xml.gz"), datetime.now(timezone.utc), 4, require_silverline=True)
+          Path("build/pages-master-freshness.json").write_text(json.dumps(result, indent=2))
+          if result["status"]!="passed":
+              raise SystemExit("DE-MASTER or Silverline stale at deployment")
+          PY
       - name: Strictly audit live Pages logos
         run: |
           python scripts/audit_logo_reachability.py \
@@ -61,6 +73,7 @@ jobs:
           path: |
             build/pages-quality.json
             build/pages-logo-reachability.json
+            build/pages-master-freshness.json
           if-no-files-found: warn
           retention-days: 90
       - name: Configure Pages
