@@ -9,7 +9,7 @@ import re
 import shutil
 from pathlib import Path
 
-from release_policy import FILES, audit, configured_aliases, validate_file_set
+from release_policy import RELEASE_SCOPES, audit, configured_aliases, validate_file_set
 
 SCHEMA = 1
 
@@ -28,7 +28,7 @@ def policy_digest(root):
 def seal(source, output, region, provenance, aliases=None):
     if output.exists():
         raise ValueError(f"bundle destination already exists: {output}")
-    paths = {name: source / stem for name, stem in FILES[region].items() if (source/stem).is_file()}
+    paths = {name: source / stem for name, stem in RELEASE_SCOPES[region].items() if (source/stem).is_file()}
     validate_file_set(paths,region)
     result = audit(paths, aliases)
     if result["status"] != "passed":
@@ -76,7 +76,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--region", choices=FILES, required=True)
+    parser.add_argument("--region", choices=RELEASE_SCOPES, required=True)
     parser.add_argument("--mapping", type=Path)
     parser.add_argument('--test-build',action='store_true')
     args = parser.parse_args()

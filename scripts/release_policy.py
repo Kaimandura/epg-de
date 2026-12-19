@@ -26,11 +26,17 @@ FILES = {
     "USA": {"USA-MASTER.xml.gz": "usa.xml.gz", "USA-LOCAL.xml.gz": "usa-local.xml.gz",
             "USA-FAST.xml.gz": "usa-fast.xml.gz", "USA-SPORTS.xml.gz": "usa-sports.xml.gz"},
 }
+# Separate scope only: full DE continues requiring Pluto.
+RELEASE_SCOPES = {**FILES, "DE_CORE": {
+    name: stem for name, stem in FILES["DE"].items()
+    if name != "DE-PLUTO.xml.gz"
+}}
+
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 
 
 def validate_file_set(names, region, extra=()):
-    allowed = set(FILES[region]) | set(extra)
+    allowed = set(RELEASE_SCOPES[region]) | set(extra)
     required = allowed - OPTIONAL_FILES
     if not required <= set(names) <= allowed:
         raise ValueError(f'{region}: missing or unexpected release files: {sorted(set(names) ^ required)}')

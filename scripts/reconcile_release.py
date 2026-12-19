@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from release_policy import FILES, OPTIONAL_FILES, MAGENTA_REQUIRED, audit, configured_aliases, identity_groups, inspect, timestamp, validate_file_set
+from release_policy import RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, audit, configured_aliases, identity_groups, inspect, timestamp, validate_file_set
 
 
 def elements(path):
@@ -95,7 +95,7 @@ def choose(group, region, official):
                 'DE-MASTER.xml.gz': 2, 'DE-SAMSUNG.xml.gz': 3, 'DE-AMAZON.xml.gz': 4}
         return (rank[c.file], c.id not in MAGENTA_REQUIRED, '@HD' not in c.id, -c.count, c.id)
     winner = min(group, key=score)
-    if region == 'DE' and winner.file == 'DE-MASTER.xml.gz':
+    if region in {'DE', 'DE_CORE'} and winner.file == 'DE-MASTER.xml.gz':
         samsung_copy = next((c for c in group
                              if c.file == 'DE-SAMSUNG.xml.gz' and c.id == winner.id), None)
         if samsung_copy is not None:
@@ -103,7 +103,7 @@ def choose(group, region, official):
                 raise ValueError(f'conflicting MASTER and SAMSUNG schedules for {winner.id}')
             winner = samsung_copy
     targets = [winner.file]
-    if (region == 'DE' and winner.file != 'DE-MASTER.xml.gz'
+    if (region in {'DE', 'DE_CORE'} and winner.file != 'DE-MASTER.xml.gz'
             and (winner.file == 'DE-SAMSUNG.xml.gz'
                  or any(c.file == 'DE-MASTER.xml.gz' for c in group))):
         targets.append('DE-MASTER.xml.gz')
@@ -220,7 +220,7 @@ def reconcile(paths, output, region, mapping=None):
                            'owner': destinations[n][0]} for (f,cid),n in sorted(plan.items())]}
     (output / 'reconciliation.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     counts = {}
-    for label, stem in FILES[region].items():
+    for label, stem in RELEASE_SCOPES[region].items():
         selected = sorted((n for n,t in destinations.items() if label in t), key=lambda n: canonical[n])
         if not selected:
             continue
@@ -246,16 +246,16 @@ def reconcile(paths, output, region, mapping=None):
         {'canonical_id': canonical[n], 'owner': destinations[n][0],
          'programmes': programme_counts.get(n, 0)} for n in sorted(canonical)]
     connection.close()
-    result = audit({label:output/FILES[region][label] for label in counts}, aliases)
+    result = audit({label:output/RELEASE_SCOPES[region][label] for label in counts}, aliases)
     report['outputs'] = counts
     validate_file_set(counts,region)
     def digest(path):
         with path.open('rb') as stream:
             return hashlib.file_digest(stream,'sha256').hexdigest()
     report['input_sha256'] = {name:digest(path) for name,path in paths.items()}
-    report['output_sha256'] = {name:digest(output/FILES[region][name]) for name in counts}
+    report['output_sha256'] = {name:digest(output/RELEASE_SCOPES[region][name]) for name in counts}
     report['evidence_sha256'] = {name:digest(output/name) for name in ('quarantine.jsonl','schedule-alternatives.jsonl')}
-    report['retired_empty_feeds'] = sorted(set(FILES[region])-set(counts))
+    report['retired_empty_feeds'] = sorted(set(RELEASE_SCOPES[region])-set(counts))
     report['audit'] = result
     report['status'] = result['status']
     (output / 'reconciliation.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
@@ -283,7 +283,7 @@ def reconcile(paths, output, region, mapping=None):
             writer=csv.DictWriter(stream,fieldnames=['category','channel_count','programme_count','gzip_bytes'],lineterminator='\n')
             writer.writeheader()
             for label,stats in counts.items():
-                writer.writerow({'category':category_names[label],'channel_count':stats['channels'],'programme_count':stats['programmes'],'gzip_bytes':(output/FILES[region][label]).stat().st_size})
+                writer.writerow({'category':category_names[label],'channel_count':stats['channels'],'programme_count':stats['programmes'],'gzip_bytes':(output/RELEASE_SCOPES[region][label]).stat().st_size})
     return report
 
 
@@ -291,15 +291,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--region', choices=FILES, required=True)
+    parser.add_argument('--region', choices=RELEASE_SCOPES, required=True)
     parser.add_argument('--mapping', type=Path)
     parser.add_argument('--baseline',type=Path)
     parser.add_argument('--baseline-mapping',type=Path)
     args = parser.parse_args()
-    paths = {label:args.source/stem for label,stem in FILES[args.region].items() if (args.source/stem).exists()}
+    paths = {label:args.source/stem for label,stem in RELEASE_SCOPES[args.region].items() if (args.source/stem).exists()}
     report = reconcile(paths,args.output,args.region,args.mapping)
     if args.baseline:
-        baseline_paths={label:args.baseline/stem for label,stem in FILES[args.region].items() if (args.baseline/stem).exists()}
+        baseline_paths={label:args.baseline/stem for label,stem in RELEASE_SCOPES[args.region].items() if (args.baseline/stem).exists()}
         baseline_report=reconcile(baseline_paths,args.output/'baseline',args.region,args.baseline_mapping)
         try:
             migrations = compare_lkg(report,baseline_report,args.region)
@@ -311,11 +311,26 @@ def main():
         report['lkg']={'status':'passed','baseline_outputs':baseline_report['outputs'],
                        'ownership_migrations': migrations}
         (args.output/'reconciliation.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    if args.region == 'DE_CORE' and args.baseline:
+        # Keep a visible inventory of old Pluto-specific Master identities which
+        # are not in the scoped candidate. The original LKG file remains untouched.
+        def pluto_master_ids(path):
+            return {node.get('id') for node in elements(path)
+                    if node.tag == 'channel' and node.get('id','').startswith('PlutoTV.')}
+        old = pluto_master_ids(args.baseline / 'de.xml.gz')
+        new = pluto_master_ids(args.output / 'de.xml.gz')
+        report['scope_exclusions'] = {
+            'independent_product': 'DE-PLUTO.xml.gz',
+            'previous_master_pluto_ids': sorted(old),
+            'retained_master_pluto_ids': sorted(old & new),
+            'not_in_core_candidate': sorted(old - new),
+        }
+        (args.output/'reconciliation.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print(json.dumps({'status':report['status'],'outputs':report['outputs'],'quarantined':report['quarantined']}))
 
 
 def compare_lkg(current,baseline,region):
-    ratios={'channels':.70 if region=='DE' else .65,'programmes':.60 if region=='DE' else .55}
+    ratios={'channels':.70 if region in {'DE','DE_CORE'} else .65,'programmes':.60 if region in {'DE','DE_CORE'} else .55}
     migrations = []
     for label,previous in baseline['outputs'].items():
         if label in OPTIONAL_FILES:
