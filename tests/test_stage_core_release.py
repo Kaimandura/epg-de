@@ -70,7 +70,7 @@ class StageCoreTests(unittest.TestCase):
                           check=kwargs.pop("check",lambda paths,now: {"scope":sorted(paths)}),**kwargs)
     def test_scoped_stage_preserves_pluto_and_usa_exactly(self):
         kept=self.stage()
-        self.assertEqual(set(kept),{"DE-PLUTO.xml.gz",*FILES["USA"]})
+        self.assertEqual(set(kept),{"DE-PLUTO.xml.gz","DE-AMAZON.xml.gz",*FILES["USA"]})
         for name in kept: self.assertEqual((self.root/"out"/name).read_bytes(),self.public[BASE+name])
         self.assertEqual((self.root/"out/DE-MASTER.xml.gz").read_bytes(),(self.bundle_dirs["DE_CORE"]/"DE-MASTER.xml.gz").read_bytes())
         m=json.loads((self.root/"out/release.json").read_text())

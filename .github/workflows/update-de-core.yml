@@ -148,6 +148,16 @@ jobs:
             --grab-timeout-seconds "${{ steps.profile.outputs.grab_timeout }}" \
             --overall-timeout-seconds "${{ steps.profile.outputs.overall_timeout }}"
 
+      - name: Refresh verified Samsung schedules directly before export
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/samsung-current
+          for region in de at ch; do
+            curl -fsSL --retry 2 --connect-timeout 15 --max-time 180 "https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/$region.xml" -o "build/samsung-current/$region.xml"
+          done
+          python scripts/refresh_samsung_programmes.py --master build/publish/de.xml --candidates build/candidates.json --source-dir build/samsung-current --report build/priority/samsung-refresh.json
+
       - name: Normalize final display names and export platform EPG subsets
         run: |
           python scripts/export_platform_epgs.py \
@@ -157,14 +167,9 @@ jobs:
             --output-dir build/publish/platforms \
             --report build/publish/platform-coverage.csv
 
-      - name: Build Prime Video Germany EPG and finalize master
+      - name: Finalize master without Pluto-dependent Amazon export
         run: |
-          python scripts/export_amazon_epg.py \
-            --master build/publish/de.xml \
-            --config config/amazon-prime-de.json \
-            --output build/publish/platforms/amazon.xml \
-            --report build/publish/amazon-coverage.csv \
-            --platform-report build/publish/platform-coverage.csv
+          python scripts/finalize_master_epg.py --input build/publish/de.xml --output build/publish/de.xml --config config/master-cleanup.json --report build/publish/master-cleanup.csv --baseline epg/de.xml.gz
 
       - name: Enrich logos inside the Germany producer transaction
         run: |
@@ -174,7 +179,6 @@ jobs:
             --report build/publish/logo-coverage.csv \
             build/publish/de.xml \
             build/publish/platforms/samsung.xml \
-            build/publish/platforms/amazon.xml \
             build/publish/platforms/magenta.xml
 
       - name: Quarantine DE-MASTER independently before platform gates
@@ -212,6 +216,7 @@ jobs:
             build/validated-input-de/de.rejected.jsonl
             build/publish/coverage.csv
             build/priority/master-freshness.json
+            build/priority/samsung-refresh.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -219,7 +224,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for provider in samsung amazon magenta; do
+          for provider in samsung magenta; do
             python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
           done
 
@@ -289,45 +294,13 @@ jobs:
           fi
           python scripts/validate_epg.py --skip-pre-validation-cleanup "${magenta_args[@]}"
 
-          amazon_args=(
-            build/validated-input-de/amazon.xml
-            --gzip build/validated-input-de/amazon.xml.gz
-            --min-channels 10
-            --min-programmes 1500
-            --require-display-names
-            --required-active-channel AmazonPrime.de.das-erste
-            --required-active-channel AmazonPrime.de.zdf
-            --required-active-channel AmazonPrime.de.ndr-niedersachsen
-            --required-active-channel AmazonPrime.de.br-sued
-            --required-active-channel AmazonPrime.de.wdr-koeln
-            --required-active-channel AmazonPrime.de.hr
-            --required-active-channel AmazonPrime.de.rbb-berlin
-            --required-active-channel AmazonPrime.de.mdr-sachsen
-            --required-active-channel AmazonPrime.de.swr-bw
-            --required-active-channel AmazonPrime.de.radio-bremen-tv
-            --required-active-channel AmazonPrime.de.sr-fernsehen
-          )
-          if [[ -f epg/amazon.xml.gz ]]; then
-            mkdir -p build/baseline
-            gzip -dc epg/amazon.xml.gz > build/baseline/amazon.xml
-            amazon_args+=(
-              --baseline build/baseline/amazon.xml
-              --min-baseline-programme-ratio 0.60
-              --min-baseline-active-channel-ratio 0.70
-            )
-          fi
-          python scripts/validate_epg.py --skip-pre-validation-cleanup "${amazon_args[@]}"
-          python scripts/validate_channel_namespace.py \
-            build/validated-input-de/amazon.xml \
-            --require-prefix AmazonPrime.de.
-
       - name: Reconcile independently scoped Germany core and canonical Last Known Good
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/release-input-de
           cp build/validated-input-de/de.xml.gz build/release-input-de/
-          cp build/validated-input-de/{samsung,amazon,magenta}.xml.gz build/release-input-de/
+          cp build/validated-input-de/{samsung,magenta}.xml.gz build/release-input-de/
           python scripts/reconcile_release.py --region DE_CORE --source build/release-input-de --output build/reconciled-de --baseline epg
           bash scripts/validate_de_master.sh final
           python scripts/audit_programme_freshness.py --region DE_CORE --directory build/reconciled-de --report build/core-seal-freshness.json

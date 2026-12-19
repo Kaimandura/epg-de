@@ -320,7 +320,7 @@ def main():
         old = pluto_master_ids(args.baseline / 'de.xml.gz')
         new = pluto_master_ids(args.output / 'de.xml.gz')
         report['scope_exclusions'] = {
-            'independent_product': 'DE-PLUTO.xml.gz',
+            'independent_products': ['DE-PLUTO.xml.gz', 'DE-AMAZON.xml.gz'],
             'previous_master_pluto_ids': sorted(old),
             'retained_master_pluto_ids': sorted(old & new),
             'not_in_core_candidate': sorted(old - new),

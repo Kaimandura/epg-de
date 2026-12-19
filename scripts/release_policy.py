@@ -29,7 +29,7 @@ FILES = {
 # Separate scope only: full DE continues requiring Pluto.
 RELEASE_SCOPES = {**FILES, "DE_CORE": {
     name: stem for name, stem in FILES["DE"].items()
-    if name != "DE-PLUTO.xml.gz"
+    if name not in {"DE-PLUTO.xml.gz", "DE-AMAZON.xml.gz"}
 }}
 
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}

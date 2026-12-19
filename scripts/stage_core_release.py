@@ -95,9 +95,6 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
                                          workspace/"DE_CORE", policy_hash)
     paths = {name: workspace/"DE_CORE"/name for name in RELEASE_SCOPES["DE_CORE"]
              if name in manifests["DE_CORE"]["files"]}
-    # Never retire an existing Amazon URL in a scoped refresh.
-    if "DE-AMAZON.xml.gz" in previous.get("producers",{}).get("DE_CORE", previous.get("producers",{}).get("DE",{})).get("files",{}) and "DE-AMAZON.xml.gz" not in paths:
-        raise ValueError("scoped core refresh must preserve existing Amazon product")
     current = dict(paths)
     retained = {}
     origins = {name: "DE_CORE" for name in current}
@@ -108,7 +105,7 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
         if m != old:
             raise ValueError(f"previous {region} manifest not identical to trusted artifact")
         manifests[region] = m
-        wanted = {"DE-PLUTO.xml.gz"} if region == "DE" else set(FILES["USA"])
+        wanted = ({"DE-PLUTO.xml.gz"} | ({"DE-AMAZON.xml.gz"} if "DE-AMAZON.xml.gz" in m["files"] else set())) if region == "DE" else set(FILES["USA"])
         for name in sorted(wanted):
             candidate = workspace/region/name
             public = fetch(base + name)

@@ -99,8 +99,9 @@ class CoreScopeTests(unittest.TestCase):
 
     def test_freshness_scope_does_not_skip_other_products(self):
         self.assertIn("pluto",PRODUCTS["DE"])
-        self.assertEqual(PRODUCTS["DE_CORE"],{k:v for k,v in PRODUCTS["DE"].items() if k!="pluto"})
+        self.assertEqual(PRODUCTS["DE_CORE"],{k:v for k,v in PRODUCTS["DE"].items() if k not in {"pluto","amazon"}})
         self.assertNotIn("DE-PLUTO.xml.gz",RELEASE_SCOPES["DE_CORE"])
+        self.assertNotIn("DE-AMAZON.xml.gz",RELEASE_SCOPES["DE_CORE"])
 
 if __name__=="__main__":
     unittest.main()
