@@ -7,14 +7,23 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from isolate_platform_candidates import write_channels_xml
 
+def is_pluto_source(candidate):
+    attrs = candidate.get("attrs", {})
+    site = attrs.get("site")
+    # Upstream i.mjh.nz explicitly uses PlutoTV/<region>#<id> for Pluto.
+    # Do not exclude SamsungTVPlus, Plex, or any other provider on this host.
+    return site == "pluto.tv" or (
+        site == "i.mjh.nz" and str(attrs.get("site_id", "")).startswith("PlutoTV/")
+    )
+
 def partition(channels):
     core, pluto, withheld = {}, {}, {}
     for cid, candidates in channels.items():
         if cid.startswith("PlutoTV."):
             pluto[cid] = candidates
             continue
-        keep = [c for c in candidates if c.get("attrs", {}).get("site") != "pluto.tv"]
-        dropped = [c for c in candidates if c.get("attrs", {}).get("site") == "pluto.tv"]
+        keep = [c for c in candidates if not is_pluto_source(c)]
+        dropped = [c for c in candidates if is_pluto_source(c)]
         if keep:
             core[cid] = keep
         if dropped:

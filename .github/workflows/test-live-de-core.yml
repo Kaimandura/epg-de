@@ -84,6 +84,9 @@ jobs:
             https://iptv-org.github.io/iptv/countries/de.m3u \
             -o upstream/de.m3u || true
 
+      - name: Retain original Blue TV off-air schedules
+        run: python scripts/retain_blue_offair.py --epg-root upstream/epg
+
       - name: Install epg grabber
         working-directory: upstream/epg
         run: npm ci

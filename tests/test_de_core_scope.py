@@ -44,6 +44,20 @@ class CoreScopeTests(unittest.TestCase):
         self.assertEqual(independent,{"PlutoTV.de.a":[pluto]})
         self.assertEqual(withheld,{"native.de":[pluto]})
 
+    def test_pluto_mjh_aliases_are_partitioned_by_verified_provider_path(self):
+        pluto={"attrs":{"site":"i.mjh.nz","site_id":"PlutoTV/de#id"}}
+        samsung={"attrs":{"site":"i.mjh.nz","site_id":"SamsungTVPlus/de#id"}}
+        plex={"attrs":{"site":"i.mjh.nz","site_id":"Plex/gb#id"}}
+        native={"attrs":{"site":"tvprofil.com"}}
+        core, independent, withheld=partition({
+            "Silverline.de":[native], "BeverlyHills90210.us@Germany":[pluto],
+            "native.de":[pluto,native], "SamsungTVPlus.de.id":[samsung], "Plex.de":[plex],
+        })
+        self.assertEqual(core,{"Silverline.de":[native],"native.de":[native],
+                               "SamsungTVPlus.de.id":[samsung],"Plex.de":[plex]})
+        self.assertEqual(independent,{})
+        self.assertEqual(withheld,{"BeverlyHills90210.us@Germany":[pluto],"native.de":[pluto]})
+
     def test_full_scope_rejects_missing_pluto(self):
         self.assertIn("DE-PLUTO.xml.gz",FILES["DE"])
         with self.assertRaises(ValueError):
