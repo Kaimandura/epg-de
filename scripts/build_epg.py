@@ -172,6 +172,26 @@ def run_batch(
     )
 
 
+def deduplicate_identical_programmes(programmes: list[ET.Element]) -> tuple[list[ET.Element], int]:
+    """Remove only complete, metadata-identical records, never conflicting slots.
+
+    The root record's tail is XML indentation, not programme metadata.
+    Attribute order is immaterial; all child content and metadata are retained.
+    """
+    def fingerprint(node: ET.Element, include_tail: bool = True) -> tuple:
+        return (node.tag, tuple(sorted(node.attrib.items())), node.text,
+                node.tail if include_tail else None,
+                tuple(fingerprint(child) for child in node))
+    unique = []
+    seen = set()
+    for programme in programmes:
+        key = fingerprint(programme, include_tail=False)
+        if key not in seen:
+            seen.add(key)
+            unique.append(programme)
+    return unique, len(programmes) - len(unique)
+
+
 def programme_signature(programme: ET.Element) -> tuple[str, str, str, str]:
     return (
         programme.attrib.get("channel", ""),
@@ -453,13 +473,16 @@ def main() -> int:
                             print(result.log_tail)
 
                         for xmltv_id, candidate in task.selections.items():
-                            programmes = result.programmes.get(xmltv_id, [])
+                            programmes, identical_duplicates = deduplicate_identical_programmes(
+                                result.programmes.get(xmltv_id, [])
+                            )
                             min_future_hours, max_gap = requirements_for_channel(xmltv_id)
                             assessment = assess_schedule(
                                 programmes,
                                 datetime.now(timezone.utc),
                                 min_future_hours,
                                 max_gap,
+                                minimum_contiguous_hours=min(4, min_future_hours),
                             )
                             source_channel = result.channels.get(xmltv_id)
                             identity_valid = source_identity_matches(
@@ -475,6 +498,8 @@ def main() -> int:
                                 f"{task.site}:{batch_status}:{len(programmes)}:"
                                 f"{'IDENTITY_OK' if identity_valid else 'IDENTITY_MISMATCH'}:"
                                 f"{'SCHEDULE_OK' if assessment.adequate else 'SCHEDULE_INSUFFICIENT'}:"
+                                f"identical_duplicates_removed={identical_duplicates}:"
+                                f"contiguous_until={assessment.contiguous_until.isoformat()}:"
                                 f"invalid={assessment.invalid_count}:"
                                 f"duplicates={assessment.duplicate_count}:"
                                 f"overlaps={assessment.overlap_count}:"
@@ -486,6 +511,7 @@ def main() -> int:
                                 datetime.now(timezone.utc),
                                 min_future_hours,
                                 max_gap,
+                                minimum_contiguous_hours=min(4, min_future_hours),
                             )
                             if (batch_status == "OK" and identity_valid and assessment.valid
                                     and (not previous or assessment.rank > previous_assessment.rank)):

@@ -52,6 +52,37 @@ class EpgScheduleQualityTests(unittest.TestCase):
             assess_schedule(schedule([*range(0, 10), *range(11, 25)]), NOW, hours, tolerance).adequate
         )
 
+    def test_de_current_coverage_cannot_accept_future_only_or_early_gaps(self):
+        hours, tolerance = requirements_for_channel("KiKA.de@HD")
+        late = schedule(range(1, 15))
+        self.assertTrue(assess_schedule(late, NOW, hours, tolerance).adequate)
+        self.assertFalse(assess_schedule(late, NOW, hours, tolerance,
+                                         minimum_contiguous_hours=4).adequate)
+        gap = schedule([0, 1, *range(3, 15)])
+        self.assertFalse(assess_schedule(gap, NOW, hours, tolerance,
+                                         minimum_contiguous_hours=4).adequate)
+        good = schedule([*range(0, 4), *range(5, 15)])
+        self.assertTrue(assess_schedule(good, NOW, hours, tolerance,
+                                        minimum_contiguous_hours=4).adequate)
+
+    def test_exact_duplicates_are_losslessly_removed_but_conflicts_remain(self):
+        rows = schedule(range(0, 15))
+        ET.SubElement(rows[0], "desc").text = "Description from the source"
+        exact = ET.fromstring(ET.tostring(rows[0]))
+        exact.tail = "\n  "
+        cleaned, removed = build_epg.deduplicate_identical_programmes([*rows, exact])
+        self.assertEqual(removed, 1)
+        self.assertEqual(len(cleaned), len(rows))
+        self.assertEqual(cleaned[0].findtext("desc"), "Description from the source")
+        self.assertTrue(assess_schedule(cleaned, NOW, 12, timedelta(hours=6),
+                                        minimum_contiguous_hours=4).adequate)
+        conflicting = ET.fromstring(ET.tostring(rows[0]))
+        conflicting.find("desc").text = "Different metadata"
+        cleaned, removed = build_epg.deduplicate_identical_programmes([*rows, conflicting])
+        self.assertEqual(removed, 0)
+        self.assertFalse(assess_schedule(cleaned, NOW, 12, timedelta(hours=6),
+                                         minimum_contiguous_hours=4).valid)
+
     def test_outdated_programmes_do_not_prove_future_coverage(self):
         stale = []
         for index in range(5):
@@ -159,6 +190,74 @@ class EpgScheduleQualityTests(unittest.TestCase):
             self.assertEqual(row["selected_site"], "backup.example")
             self.assertIn("SCHEDULE_INSUFFICIENT", row["attempts"])
             self.assertIn("SCHEDULE_OK", row["attempts"])
+
+    def test_build_rejects_future_only_primary_and_salvages_identical_backup_duplicates(self):
+        cid = "Example.de@HD"
+        now = datetime.now(timezone.utc)
+
+        def programmes(start, count):
+            rows = []
+            for index in range(count):
+                begin = start + timedelta(hours=index)
+                node = ET.Element(
+                    "programme",
+                    channel=cid,
+                    start=begin.strftime("%Y%m%d%H%M%S %z"),
+                    stop=(begin + timedelta(hours=1)).strftime("%Y%m%d%H%M%S %z"),
+                )
+                ET.SubElement(node, "title").text = f"Programme {index}"
+                rows.append(node)
+            return rows
+
+        def candidate(site, site_id):
+            return {
+                "xmltv_id": cid,
+                "name": "Example",
+                "attrs": {"xmltv_id": cid, "site": site, "site_id": site_id},
+                "source_file": f"sites/{site}.channels.xml",
+                "reasons": ["broadcast_area=DE"],
+            }
+
+        source_candidates = [
+            candidate("primary.example", "example-1"),
+            candidate("backup.example", "example-2"),
+        ]
+        payload = {"channels": {cid: source_candidates}}
+        requested = []
+
+        def fake_batch(task, *_args):
+            requested.append(task.site)
+            channel = ET.Element("channel", id=cid)
+            ET.SubElement(channel, "display-name").text = "Example"
+            rows = programmes(
+                now + timedelta(hours=1) if task.site == "primary.example" else now,
+                15,
+            )
+            if task.site == "backup.example":
+                rows.append(ET.fromstring(ET.tostring(rows[0])))
+            return build_epg.BatchResult(0, False, {cid: channel}, {cid: rows}, "")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate_file = root / "candidates.json"
+            candidate_file.write_text(json.dumps(payload), encoding="utf-8")
+            output, coverage = root / "guide.xml", root / "coverage.csv"
+            argv = [
+                "build_epg.py", "--epg-root", str(root), "--candidates", str(candidate_file),
+                "--output", str(output), "--coverage", str(coverage), "--rounds", "1",
+            ]
+            with patch.object(sys, "argv", argv), patch.object(
+                build_epg, "run_batch", side_effect=fake_batch
+            ):
+                self.assertEqual(build_epg.main(), 0)
+            self.assertEqual(requested, ["primary.example", "backup.example"])
+            with coverage.open(encoding="utf-8", newline="") as stream:
+                row = next(csv.DictReader(stream))
+            self.assertEqual(row["selected_site"], "backup.example")
+            self.assertIn("SCHEDULE_INSUFFICIENT", row["attempts"])
+            self.assertIn("SCHEDULE_OK", row["attempts"])
+            self.assertIn("identical_duplicates_removed=1", row["attempts"])
+            self.assertEqual(len(ET.parse(output).getroot().findall("programme")), 15)
 
     def test_samsung_stale_primary_fails_over_without_synthetic_programmes(self):
         cid = "SamsungTVPlus.de.DE123456789"

@@ -18,6 +18,7 @@ class ScheduleAssessment:
     adequate: bool
     latest_stop: datetime | None
     covered_until: datetime
+    contiguous_until: datetime
     gap_count: int
     duplicate_count: int
     invalid_count: int
@@ -25,9 +26,11 @@ class ScheduleAssessment:
     relevant_count: int
 
     @property
-    def rank(self) -> tuple[int, datetime, int, int, int, int]:
+    def rank(self) -> tuple[int, int, datetime, datetime, int, int, int, int]:
         return (
             int(self.valid),
+            int(self.adequate),
+            self.contiguous_until,
             self.covered_until,
             -self.gap_count,
             -self.overlap_count,
@@ -41,6 +44,8 @@ def assess_schedule(
     now: datetime,
     required_hours: int,
     max_gap: timedelta,
+    *,
+    minimum_contiguous_hours: int = 0,
 ) -> ScheduleAssessment:
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
@@ -83,12 +88,21 @@ def assess_schedule(
     covered_until = now
     required_until = now + timedelta(hours=required_hours)
     within_required_window = True
+    contiguous_until = now
+    contiguous_open = True
     previous_stop: datetime | None = None
     for start, stop, _title in intervals:
         latest_stop = max(latest_stop, stop) if latest_stop else stop
         if previous_stop is not None and start < previous_stop:
             overlap_count += 1
         previous_stop = max(previous_stop, stop) if previous_stop else stop
+        # Independently track genuine uninterrupted coverage from now.
+        # The existing tolerance must not make a future-only schedule appear current.
+        if contiguous_open and stop > contiguous_until:
+            if start > contiguous_until:
+                contiguous_open = False
+            else:
+                contiguous_until = stop
         if stop <= cursor:
             continue
         if start > cursor and cursor < required_until:
@@ -108,12 +122,14 @@ def assess_schedule(
         and latest_stop is not None
         and latest_stop >= required_until
         and cursor >= required_until
+        and contiguous_until >= now + timedelta(hours=minimum_contiguous_hours)
     )
     return ScheduleAssessment(
         valid=valid,
         adequate=adequate,
         latest_stop=latest_stop,
         covered_until=covered_until,
+        contiguous_until=contiguous_until,
         gap_count=gap_count,
         duplicate_count=duplicate_count,
         invalid_count=invalid_count,
