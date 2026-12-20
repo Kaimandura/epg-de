@@ -17,7 +17,10 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from release_policy import RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, audit, configured_aliases, identity_groups, inspect, timestamp, validate_file_set
+from release_policy import (RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, audit,
+                            configured_aliases, identity_groups, inspect,
+                            master_projection, timestamp, validate_file_set,
+                            verify_projection_source_schedules)
 
 
 def elements(path):
@@ -129,11 +132,28 @@ def reconcile(paths, output, region, mapping=None):
             raise ValueError('\n'.join(fatal[:20]))
         channels.extend(rows)
     groups, evidence = identity_groups(channels, aliases)
-    plan, destinations, canonical, owners = {}, {}, {}, {}
+    plan, destinations, canonical, owners, projected_ids = {}, {}, {}, {}, {}
     for number, group in enumerate(groups):
         winner, targets = choose(group, region, official)
+        projection = master_projection(group, aliases) if region in {"DE", "DE_CORE"} else None
+        if projection:
+            verify_projection_source_schedules(group)
+            # Keep the canonical native schedule authoritative when available;
+            # other verified sources retain metadata and supplement real gaps.
+            master_id = projection["master_id"]
+            winner = next((c for c in group
+                           if c.file == "DE-MASTER.xml.gz" and c.id == master_id), winner)
+            provider = projection["provider_file"]
+            provider_ids = sorted({c.id for c in group if c.file == provider})
+            targets = ([provider] if provider_ids else []) + ["DE-MASTER.xml.gz"]
+            canonical[number] = master_id
+            projected_ids[number] = {"DE-MASTER.xml.gz": [master_id]}
+            if provider_ids:
+                projected_ids[number][provider] = provider_ids
+        else:
+            canonical[number] = winner.id
+            projected_ids[number] = {label: [winner.id] for label in targets}
         destinations[number] = targets
-        canonical[number] = winner.id
         owners[number] = (winner.file, winner.id)
         for c in group:
             plan[(c.file, c.id)] = number
@@ -217,22 +237,32 @@ def reconcile(paths, output, region, mapping=None):
               'preserved_alternative_records': alternatives_count,
               'identity_evidence': evidence, 'conflicts': conflicts,
               'mapping': [{'source_file': f, 'source_id': cid, 'canonical_id': canonical[n],
-                           'owner': destinations[n][0]} for (f,cid),n in sorted(plan.items())]}
+                           'owner': destinations[n][0], 'published_ids': projected_ids[n]}
+                          for (f,cid),n in sorted(plan.items())]}
     (output / 'reconciliation.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     counts = {}
     for label, stem in RELEASE_SCOPES[region].items():
         selected = sorted((n for n,t in destinations.items() if label in t), key=lambda n: canonical[n])
         if not selected:
             continue
+        published = sorted((cid, n) for n in selected for cid in projected_ids[n][label])
+        if len({cid for cid, _ in published}) != len(published):
+            raise ValueError(f"{label}: conflicting projected IDs")
         xml_path = output / stem.removesuffix('.gz')
         programmes = 0
         with xml_path.open('wb') as stream:
             stream.write(b'<?xml version="1.0" encoding="utf-8"?>\n<tv generator-info-name="Kaimandura/epg-de canonical release">\n')
-            for n in selected:
-                regional_display_name(channel_nodes[n], region)
-                stream.write(ET.tostring(channel_nodes[n], encoding='utf-8') + b'\n')
-            for n in selected:
+            for cid, n in published:
+                channel = ET.fromstring(ET.tostring(channel_nodes[n]))
+                channel.set("id", cid)
+                regional_display_name(channel, region)
+                stream.write(ET.tostring(channel, encoding='utf-8') + b'\n')
+            for cid, n in published:
                 for (payload,) in connection.execute('SELECT xml FROM programmes WHERE identity=? ORDER BY start,stop,title', (n,)):
+                    if cid != canonical[n]:
+                        programme = ET.fromstring(payload)
+                        programme.set("channel", cid)
+                        payload = ET.tostring(programme, encoding='utf-8')
                     stream.write(payload + b'\n')
                     programmes += 1
             stream.write(b'</tv>\n')
@@ -240,7 +270,7 @@ def reconcile(paths, output, region, mapping=None):
         with xml_path.open('rb') as source, (output/stem).open('wb') as raw:
             with gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0) as target:
                 shutil.copyfileobj(source,target)
-        counts[label] = {'channels':len(selected), 'programmes':programmes}
+        counts[label] = {'channels':len(published), 'programmes':programmes}
     programme_counts = dict(connection.execute('SELECT identity,COUNT(*) FROM programmes GROUP BY identity'))
     report['identity_coverage'] = [
         {'canonical_id': canonical[n], 'owner': destinations[n][0],
@@ -365,3 +395,4 @@ def compare_lkg(current,baseline,region):
 
 if __name__ == '__main__':
     main()
+
