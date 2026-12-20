@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from release_policy import audit, MAGENTA_REQUIRED, RELEASE_SCOPES
+from release_policy import audit, MAGENTA_REQUIRED, RELEASE_SCOPES, DETACHED_MASTER_IDS
 from reconcile_release import reconcile, compare_lkg
 
 MASTER = "DE-MASTER.xml.gz"
@@ -122,6 +122,55 @@ class MasterProjectionTests(unittest.TestCase):
         master_ids = {c.get("id") for c in read(out / "de.xml.gz").findall("channel")}
         self.assertIn("Example.de@HD", master_ids)
         self.assertNotIn("Example.de@SD", master_ids)
+
+    def test_exact_detachment_archives_all_original_records(self):
+        import hashlib
+        # Similar regional IDs, including the German versions, are not
+        # detachment candidates, even when titles match.
+        unaffected = ["MovieSphere.us@FR", "RedBullTV.at@SD",
+                      "Eurosport1.fr@Germany", "Silverline.de", "SerienPlus.de@SD"]
+        affected = sorted(DETACHED_MASTER_IDS)
+        guide(self.paths[MASTER], [(cid, cid, self.native) for cid in affected + unaffected])
+        source_hash = hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest()
+        result = reconcile(self.paths, self.root / "out", "DE_CORE")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest(), source_hash)
+        master = read(self.root / "out/de.xml.gz")
+        self.assertEqual({c.get("id") for c in master.findall("channel")} & set(affected), set())
+        self.assertTrue(set(unaffected) <= {c.get("id") for c in master.findall("channel")})
+        self.assertFalse(any(p.get("channel") in affected for p in master.findall("programme")))
+        archive = self.root / "out/detached-master/records.xml.gz"
+        detached = read(archive)
+        self.assertEqual({c.get("id") for c in detached.findall("channel")}, set(affected))
+        source = read(self.paths[MASTER])
+        for tag, attr in [("channel", "id"), ("programme", "channel")]:
+            original = [ET.tostring(x) for x in source.findall(tag) if x.get(attr) in affected]
+            recovered = [ET.tostring(x).strip() for x in detached.findall(tag)]
+            self.assertEqual(original, recovered)
+        self.assertEqual(result["detached_master"]["channels"], 9)
+        self.assertEqual(result["detached_master"]["programmes"], 45)
+        self.assertEqual(result["detached_master"]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+        self.assertEqual(result["original_input_programmes"],
+                         result["input_programmes"] + result["detached_master"]["programmes"])
+
+    def test_detached_master_id_is_rejected_if_reintroduced(self):
+        guide(self.paths[MASTER], [("Silverline.de", "Silverline", self.native),
+                                   ("INPLUS.nl@SD", "INPLUS", self.native)])
+        result = audit(self.paths)
+        self.assertEqual(result["status"], "failed")
+        self.assertTrue(any("detached channel IDs present" in error for error in result["errors"]))
+
+    def test_independent_provider_keeps_detached_id_without_reintroducing_in_master(self):
+        cid = "INPLUS.nl@SD"
+        guide(self.paths[MASTER], [("Silverline.de", "Silverline", self.native),
+                                   (cid, "INPLUS", self.native)])
+        # Other provider bytes/identity are not a target of the Master scope.
+        guide(self.paths[SAMSUNG], [(cid, "INPLUS", self.native),
+                                    ("SamsungTVPlus.de.other", "Other station", self.native)])
+        out = self.root / "out"
+        self.assertEqual(reconcile(self.paths, out, "DE_CORE")["status"], "passed")
+        self.assertNotIn(cid, {c.get("id") for c in read(out / "de.xml.gz").findall("channel")})
+        self.assertIn(cid, {c.get("id") for c in read(out / "samsung.xml.gz").findall("channel")})
 
     def test_wrong_name_fails_closed(self):
         guide(self.paths[SAMSUNG], [(CH, "Different station", self.alias)])
