@@ -12,6 +12,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 PRODUCTS = {
+    "CH": {"ch": 4},
     "DE": {"de": 4, "magenta": 4, "samsung": 4, "pluto": 4, "amazon": 4},
     "DE_CORE": {"de": 4, "magenta": 4, "samsung": 4},
     "USA": {"usa": 24, "usa-local": 24, "usa-fast": 24, "usa-sports": 24},
@@ -135,3 +136,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
