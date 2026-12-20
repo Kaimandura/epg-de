@@ -1,0 +1,86 @@
+name: Strict DE core repaired-logo proof
+on:
+  push:
+    branches: [fix/de-core-jpeg-integration]
+    paths: [".github/workflows/test-repaired-de-core-logos.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-repaired-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            config
+            requirements-test.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-test.txt
+      - name: Authenticate exact green test artifact, rewrite only verified image URLs, verify the entire DE core
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import gzip, hashlib, json, os, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from stage_release import API, extract_bundle
+          from release_bundle import verify
+          from stage_snapshot_logo_repair import programme_digest, channel_signature
+          from enrich_epg_logos import apply_verified_url_rewrites, load_verified_url_rewrites
+          from stage_core_release import check_core
+          from release_policy import audit
+          repo = os.environ["GITHUB_REPOSITORY"]
+          api = API(repo, os.environ["GH_TOKEN"])
+          run = api.get("/actions/runs/50644245214")
+          if run["conclusion"] != "success" or run["head_sha"] != "910e026b66b739b2896c6a374804e08c6c610aaa":
+              raise ValueError("unexpected source test run")
+          data = api.get("/actions/artifacts/17374900383/zip", binary=True)
+          if hashlib.sha256(data).hexdigest() != "cf006bccb92df594adf5e2c4bba218e451bb52217a0ee7e36b1598c97503f469":
+              raise ValueError("candidate digest mismatch")
+          original = Path("build/verified-original")
+          extract_bundle(data, original, "DE_CORE")
+          verify(original, "DE_CORE", {"repository": repo, "run_id": 50644245214, "run_attempt": 1, "source_sha": run["head_sha"], "policy_sha256": "5bfd59c68bfcf0d88e54fb62ef8766a37dbdb28ed0666afc422aa303316b2b25", "test_only": True})
+          out = Path("build/repaired-core")
+          out.mkdir()
+          mapping = load_verified_url_rewrites()
+          results = {}
+          paths = {}
+          for old in original.glob("DE-*.xml.gz"):
+              with gzip.open(old, "rb") as stream:
+                  root = ET.parse(stream).getroot()
+              n = apply_verified_url_rewrites(root, mapping)
+              new = out / old.name
+              with gzip.open(new, "wb") as stream:
+                  stream.write(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+              if programme_digest(old) != programme_digest(new) or channel_signature(old) != channel_signature(new):
+                  raise ValueError("logo repair changed non-logo records")
+              results[old.name] = {"repaired_icon_urls": n, "programmes": programme_digest(new)[0], "programme_digest": programme_digest(new)[1]}
+              paths[old.name] = new
+          if set(paths) != {"DE-MASTER.xml.gz", "DE-SAMSUNG.xml.gz", "DE-MAGENTA.xml.gz"}:
+              raise ValueError("incorrect scope")
+          structural = audit(paths)
+          if structural["status"] != "passed":
+              raise ValueError("identity audit failed")
+          evidence = {"test_only": True, "source_artifact": 17374900383, "products": results}
+          Path("build/programme-preservation.json").write_text(json.dumps(evidence, indent=2))
+          print("Programmes and channels preserved:", results, flush=True)
+          evidence["strict_live_validation"] = check_core(paths, datetime.now(timezone.utc))
+          Path("build/repaired-core-proof.json").write_text(json.dumps(evidence, indent=2))
+          print("All DE CORE programmes, XMLTV identity, and", len(evidence["strict_live_validation"]["logos"]), "distinct logo URLs passed strict full validation.", flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-de-core-repair-proof
+          path: |
+            build/programme-preservation.json
+            build/repaired-core-proof.json
+          if-no-files-found: warn
