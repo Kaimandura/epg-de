@@ -128,7 +128,8 @@ class MasterProjectionTests(unittest.TestCase):
         # Similar regional IDs, including the German versions, are not
         # detachment candidates, even when titles match.
         unaffected = ["MovieSphere.us@DE", "MovieSphere.us@UK", "MinecrafTV.us@CA", "RedBullTV.at@SD",
-                      "Eurosport1.fr@Germany", "Silverline.de", "SerienPlus.de@SD"]
+                      "Eurosport1.fr@Germany", "Eurosport2.fr@Germany", "ThePetCollective.us@DE",
+                      "Trailers.es@ES", "XITEHits.nl@DE", "Silverline.de", "SerienPlus.de@SD"]
         affected = sorted(DETACHED_MASTER_IDS)
         guide(self.paths[MASTER], [(cid, cid, self.native) for cid in affected + unaffected])
         source_hash = hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest()
@@ -147,15 +148,15 @@ class MasterProjectionTests(unittest.TestCase):
             original = [ET.tostring(x) for x in source.findall(tag) if x.get(attr) in affected]
             recovered = [ET.tostring(x).strip() for x in detached.findall(tag)]
             self.assertEqual(original, recovered)
-        self.assertEqual(result["detached_master"]["channels"], 11)
-        self.assertEqual(result["detached_master"]["programmes"], 55)
+        self.assertEqual(result["detached_master"]["channels"], 16)
+        self.assertEqual(result["detached_master"]["programmes"], 80)
         self.assertEqual(result["detached_master"]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(result["original_input_programmes"],
                          result["input_programmes"] + result["detached_master"]["programmes"])
 
     def test_new_detached_ids_still_allowed_in_independent_usa_products(self):
         # The additional two exclusions are deliberately DE-MASTER-only.
-        ids = ["MinecrafTV.us@US", "MovieSphere.us@FR"]
+        ids = ["MinecrafTV.us@US", "MovieSphere.us@FR", "ThePetCollective.us@US"]
         path = self.root / "usa.xml.gz"
         guide(path, [(cid, cid, self.native) for cid in ids])
         result = audit({"USA-MASTER.xml.gz": path})
@@ -243,6 +244,70 @@ class MasterProjectionTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Override source identity changed", result.stderr)
 
+    def test_eurosport2_german_exact_source_retains_master_and_fills_real_gap(self):
+        import subprocess
+        from datetime import datetime, timedelta, timezone
+        from epg_schedule_quality import assess_schedule, source_identity_matches
+
+        cid = "Eurosport2.fr@Germany"
+        self.assertNotIn(cid, DETACHED_MASTER_IDS)
+        site, sid = "epgshare01.online", "DE1#Eurosport.2.de"
+        overrides = json.loads((ROOT / "config/channel-overrides.json").read_text())["channels"]
+        selected = [r for r in overrides if r["xmltv_id"] == cid]
+        self.assertEqual(len(selected), 1)
+        self.assertEqual((selected[0]["site"], selected[0]["site_id"],
+                          selected[0]["expected_source_name"]), (site, sid, "Eurosport 2"))
+        p = self.root / "eurosport-source"
+        upstream = p / "upstream/sites"
+        upstream.mkdir(parents=True)
+        (p / "overrides.json").write_text(json.dumps({"channels": selected}))
+        (p / "feeds.csv").write_text("channel,id,broadcast_area\n")
+        registry = ET.Element("channels")
+        de = ET.SubElement(registry, "channel", site=site, site_id=sid, lang="de", xmltv_id="")
+        de.text = "Eurosport 2"
+        blue = ET.SubElement(registry, "channel", site="tv.blue.ch", site_id="170", lang="de", xmltv_id=cid)
+        blue.text = "Eurosport 2 D"
+        fr = ET.SubElement(registry, "channel", site="tv.blue.ch", site_id="171", lang="fr", xmltv_id="Eurosport2.fr@France")
+        fr.text = "Eurosport 2 F"
+        ET.ElementTree(registry).write(upstream / "source.channels.xml", encoding="utf-8")
+        cmd = [sys.executable, str(ROOT / "scripts/collect_channels.py"),
+               "--epg-root", str(p / "upstream"), "--feeds-csv", str(p / "feeds.csv"),
+               "--override-file", str(p / "overrides.json"), "--candidates", str(p / "candidates.json"),
+               "--channels", str(p / "channels.xml")]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rows = json.loads((p / "candidates.json").read_text())["channels"][cid]
+        exact = next(c for c in rows if c["attrs"]["site"] == site)
+        self.assertEqual(exact["reasons"], ["manual_override"])
+        channel = ET.Element("channel", id=cid)
+        ET.SubElement(channel, "display-name").text = "Eurosport 2"
+        self.assertTrue(source_identity_matches(cid, exact, site, channel))
+        self.assertTrue(any(c["attrs"]["site_id"] == "170" for c in rows))
+        self.assertFalse(any(c["attrs"]["site_id"] == "171" for c in rows))
+        # Actual EPGShare DE1 source records downloaded and audited 2026-12-20.
+        slots = [("1400","1445","Skispringen: Weltcup"),
+                 ("1445","1700","Skispringen: Weltcup"),
+                 ("1700","1730","Rodeln: Weltcup"),
+                 ("1730","1800","Rodeln: Weltcup"),
+                 ("1800","1845","Snowboard: Weltcup"),
+                 ("1845","2100","Ski Freestyle: Weltcup")]
+        programmes = []
+        for start, stop, title in slots:
+            node = ET.Element("programme", channel=cid, start=f"20261220{start}00 +0000",
+                              stop=f"20261220{stop}00 +0000")
+            ET.SubElement(node, "title").text = title
+            programmes.append(node)
+        now = datetime(2026,12,20,14,43,39,tzinfo=timezone.utc)
+        self.assertFalse(assess_schedule(programmes[1:],now,4,timedelta(0),
+                        minimum_contiguous_hours=4).adequate)
+        self.assertTrue(assess_schedule(programmes,now,4,timedelta(0),
+                        minimum_contiguous_hours=4).adequate)
+        de.text = "Eurosport 1"
+        ET.ElementTree(registry).write(upstream / "source.channels.xml", encoding="utf-8")
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Override source identity changed", r.stderr)
+
     def test_wrong_name_fails_closed(self):
         guide(self.paths[SAMSUNG], [(CH, "Different station", self.alias)])
         with self.assertRaisesRegex(ValueError, "source name changed"):
@@ -296,3 +361,4 @@ class MasterProjectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
