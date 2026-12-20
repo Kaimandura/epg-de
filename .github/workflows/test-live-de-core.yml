@@ -67,6 +67,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test reviewed master identity projections
+        run: python -m unittest discover -s tests -p test_master_projection.py -v
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -336,3 +339,4 @@ jobs:
           path: build/live-de-freshness.json
           if-no-files-found: error
           retention-days: 30
+
