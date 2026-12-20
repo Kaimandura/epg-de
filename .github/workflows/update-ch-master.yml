@@ -1,0 +1,98 @@
+name: Update Switzerland master EPG
+on:
+  push:
+    branches: [fix/de-core-independent, main]
+    paths: ['scripts/**', 'config/**', '.github/workflows/update-ch-master.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '15 */8 * * *'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: epg-ch-master-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  ch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Fetch current upstream sources
+        run: |
+          set -euo pipefail
+          mkdir -p upstream build/ch data
+          git clone --depth 1 https://github.com/iptv-org/epg.git upstream/epg
+          git clone --depth 1 https://github.com/iptv-org/database.git upstream/database
+          python scripts/retain_blue_offair.py --epg-root upstream/epg
+      - name: Install grabber
+        working-directory: upstream/epg
+        run: npm ci
+      - name: Select native Switzerland and exact regional platform identities
+        run: |
+          python scripts/collect_channels.py --country CH --epg-root upstream/epg --feeds-csv upstream/database/data/feeds.csv --priority-file config/source-priority.txt --override-file config/channel-overrides.json --candidates build/ch/candidates.json --channels data/ch-channels.xml
+          python scripts/remap_candidates.py --candidates build/ch/candidates.json --remap-file config/channel-remaps.json --channels data/ch-channels.xml
+          python scripts/isolate_platform_candidates.py --candidates build/ch/candidates.json --config config/platform-isolation.json --channels data/ch-channels.xml
+          python scripts/country_scope.py candidates --scope CH --candidates build/ch/candidates.json --channels data/ch-channels.xml --evidence build/ch/non-ch-candidates.json
+      - name: Build genuine Swiss programmes
+        run: |
+          python scripts/build_epg.py --epg-root upstream/epg --candidates build/ch/candidates.json --output build/ch/ch.xml --coverage build/ch/coverage.csv --days 7 --rounds 3 --min-programmes 4 --workers 3 --batch-size 40 --grab-timeout-seconds 180 --overall-timeout-seconds 5400
+      - name: Refresh Swiss Samsung schedules
+        run: |
+          set -euo pipefail
+          mkdir -p build/ch/samsung
+          for region in de at ch; do
+            curl -fsSL --retry 2 --connect-timeout 15 --max-time 180 "https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/$region.xml" -o "build/ch/samsung/$region.xml"
+          done
+          python scripts/refresh_samsung_programmes.py --master build/ch/ch.xml --candidates build/ch/candidates.json --source-dir build/ch/samsung --report build/ch/samsung-refresh.json
+      - name: Enrich logos and retain only CH identities
+        run: |
+          python scripts/country_scope.py guide --scope CH --source build/ch/ch.xml --output build/ch/ch.xml
+          python scripts/enrich_epg_logos.py --channels-csv upstream/database/data/channels.csv --logos-csv upstream/database/data/logos.csv --report build/ch/logos.csv build/ch/ch.xml
+          python scripts/quarantine_invalid_programmes.py --source build/ch/ch.xml --output build/ch/input/ch.xml
+      - name: Build independent baseline from previous published Master
+        run: |
+          git show be2d64e6b7672e011edf4b46850614bc7601bb9d:epg/de.xml.gz > build/ch/previous-de.xml.gz
+          python scripts/country_scope.py guide --scope CH --source build/ch/previous-de.xml.gz --output build/ch/baseline/ch.xml.gz
+      - name: Reconcile and strictly validate Swiss Master
+        run: |
+          python scripts/reconcile_release.py --region CH --source build/ch/input --output build/ch/reconciled --baseline build/ch/baseline
+          python scripts/validate_ch_master.py --guide build/ch/reconciled/ch.xml.gz --reconciliation build/ch/reconciled/reconciliation.json --migration config/ch-master-migration.json --report build/ch/validation.json
+      - name: Seal Swiss product
+        run: |
+          args=()
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then args=(--test-build); fi
+          python scripts/release_bundle.py --region CH --source build/ch/reconciled --output build/ch/release "${args[@]}"
+      - name: Upload Swiss immutable producer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: epg-ch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/ch/release/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Preserve Swiss candidate and quality evidence independently of release
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch-master-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/ch/candidates.json
+            build/ch/coverage.csv
+            build/ch/logos.csv
+            build/ch/samsung-refresh.json
+            build/ch/input/*.json
+            build/ch/input/*.jsonl
+            build/ch/reconciled/ch.xml.gz
+            build/ch/reconciled/reconciliation.json
+            build/ch/validation.json
+          if-no-files-found: warn
+          retention-days: 90
