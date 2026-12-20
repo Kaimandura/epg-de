@@ -18,8 +18,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from country_scope import is_swiss_id
 
 FILES = {
+    "CH": {"CH-MASTER.xml.gz": "ch.xml.gz"},
     "DE": {"DE-MASTER.xml.gz": "de.xml.gz", "DE-MAGENTA.xml.gz": "magenta.xml.gz",
            "DE-SAMSUNG.xml.gz": "samsung.xml.gz", "DE-PLUTO.xml.gz": "pluto.xml.gz",
            "DE-AMAZON.xml.gz": "amazon.xml.gz"},
@@ -315,6 +317,9 @@ def identity_groups(channels, aliases=()):
                 lv, rv = variant(left.id), variant(right.id)
                 if lv and rv and lv != rv:
                     continue
+                # Explicit country feeds are not inferred interchangeable.
+                if is_swiss_id(left.id) != is_swiss_id(right.id):
+                    continue
                 shared = len(left.slots & right.slots)
                 minimum = min(len(left.slots), len(right.slots))
                 # Titles and UTC instants both have to agree. Timing alone is unsafe.
@@ -341,9 +346,13 @@ def audit(paths, aliases=None, require_active=True):
             channels.extend(rows)
             errors.extend(issues)
             if label == "DE-MASTER.xml.gz":
-                present = sorted(c.id for c in rows if c.id in DETACHED_MASTER_IDS)
+                present = sorted(c.id for c in rows if c.id in DETACHED_MASTER_IDS or is_swiss_id(c.id))
                 if present:
                     errors.append(f"{label}: detached channel IDs present: {present}")
+            if label == "CH-MASTER.xml.gz":
+                foreign = sorted(c.id for c in rows if not is_swiss_id(c.id))
+                if foreign:
+                    errors.append(f"{label}: foreign channel IDs present: {foreign}")
             summaries[label] = counts
         except (OSError, ValueError, ET.ParseError) as exc:
             errors.append(f"{label}: {exc}")
@@ -387,7 +396,8 @@ def audit(paths, aliases=None, require_active=True):
             prefixes = {"SamsungTVPlus.": "DE-SAMSUNG.xml.gz", "PlutoTV.": "DE-PLUTO.xml.gz",
                         "AmazonPrime.": "DE-AMAZON.xml.gz", "MagentaTV.": "DE-MAGENTA.xml.gz"}
             for prefix, owner in prefixes.items():
-                if c.id.startswith(prefix) and c.file not in (owner, "DE-MASTER.xml.gz"):
+                if (c.id.startswith(prefix) and c.file not in (owner, "DE-MASTER.xml.gz")
+                        and not (c.file == "CH-MASTER.xml.gz" and is_swiss_id(c.id))):
                     errors.append(f"{c.file}: {c.id}: wrong provider (expected {owner})")
     return {"status": "failed" if errors or violations else "passed", "errors": errors,
             "identity_violations": violations, "identity_evidence": evidence, "outputs": summaries,
