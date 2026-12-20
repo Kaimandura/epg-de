@@ -1,4 +1,4 @@
-"""Read-only proof for an independent DE-core PR: authenticated candidate, retained public bytes.
+"""Read-only proof for an independent DE-core or CH PR: authenticated candidate, retained public bytes.
 
 The candidate remains test_only. This never uploads a Pages deployment and does not
 pretend a PR artifact is a successful main producer.
@@ -22,47 +22,53 @@ from verify_deployed_release import download
 
 CANDIDATE_WORKFLOW = "test-live-de-core.yml"
 CANDIDATE_BRANCH = "fix/de-core-independent"
+CANDIDATE_SCOPES = {
+    "DE_CORE": (CANDIDATE_WORKFLOW, CANDIDATE_BRANCH, "epg-live-test-de-core"),
+    "CH": (CH_WORKFLOW, "fix/ch-master-v2", "epg-ch"),
+}
 
 
-def select_candidate(api, repository, head, wait_minutes=250):
-    query = urlencode({"branch": CANDIDATE_BRANCH, "event": "push", "head_sha": head, "per_page": 100})
+def select_candidate(api, repository, head, wait_minutes=250, scope="DE_CORE"):
+    workflow, branch, _ = CANDIDATE_SCOPES[scope]
+    query = urlencode({"branch": branch, "event": "push", "head_sha": head, "per_page": 100})
     end = time.monotonic() + wait_minutes * 60
     while True:
-        rows = api.get(f"/actions/workflows/{CANDIDATE_WORKFLOW}/runs?{query}")["workflow_runs"]
+        rows = api.get(f"/actions/workflows/{workflow}/runs?{query}")["workflow_runs"]
         matches = [r for r in rows if r.get("head_sha") == head
-                   and r.get("head_branch") == CANDIDATE_BRANCH
+                   and r.get("head_branch") == branch
                    and r.get("event") == "push"
-                   and r.get("path") == f".github/workflows/{CANDIDATE_WORKFLOW}"
+                   and r.get("path") == f".github/workflows/{workflow}"
                    and r.get("repository", {}).get("full_name") == repository
                    and r.get("head_repository", {}).get("full_name") == repository]
         if matches:
             run = max(matches, key=lambda x: x["id"])
             if run["status"] == "completed":
                 if run["conclusion"] != "success":
-                    raise ValueError(f"DE core live candidate did not pass: {run['id']} ({run['conclusion']})")
+                    raise ValueError(f"{scope} live candidate did not pass: {run['id']} ({run['conclusion']})")
                 return run
         if time.monotonic() >= end:
-            raise TimeoutError("no completed exact-head DE core candidate")
+            raise TimeoutError(f"no completed exact-head {scope} candidate")
         time.sleep(20)
 
 
-def verify_candidate(api, repository, head, policy_hash, output, workspace, fetch=download):
-    run = select_candidate(api, repository, head)
-    want = f"epg-live-test-de-core-{run['id']}-{run['run_attempt']}"
+def verify_candidate(api, repository, head, policy_hash, output, workspace, fetch=download, scope="DE_CORE"):
+    _, _, prefix = CANDIDATE_SCOPES[scope]
+    run = select_candidate(api, repository, head, scope=scope)
+    want = f"{prefix}-{run['id']}-{run['run_attempt']}"
     artifacts = api.get(f"/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
     matches = [a for a in artifacts if a["name"] == want and not a["expired"]]
     if len(matches) != 1:
-        raise ValueError("missing/ambiguous exact-head DE core artifact")
+        raise ValueError("missing/ambiguous exact-head scoped artifact")
     artifact = matches[0]
     data = api.get(f"/actions/artifacts/{artifact['id']}/zip", binary=True)
     digest = "sha256:" + hashlib.sha256(data).hexdigest()
     if digest != artifact.get("digest"):
         raise ValueError("candidate archive digest mismatch")
-    extract_bundle(data, output, "DE_CORE")
-    manifest = verify(output, "DE_CORE", {"repository": repository, "source_sha": head,
+    extract_bundle(data, output, scope)
+    manifest = verify(output, scope, {"repository": repository, "source_sha": head,
                         "run_id": run["id"], "run_attempt": run["run_attempt"],
                         "policy_sha256": policy_hash, "test_only": True})
-    current = {name: output / name for name in RELEASE_SCOPES["DE_CORE"]}
+    current = {name: output / name for name in RELEASE_SCOPES[scope]}
     paths, retained = dict(current), {}
     aliases = list(json.loads((output / "audit.json").read_text())["aliases"])
     owner, repo = repository.split("/")
@@ -71,10 +77,12 @@ def verify_candidate(api, repository, head, policy_hash, output, workspace, fetc
     previous = json.loads(before)
     if previous.get("schema") != 1:
         raise ValueError("unexpected retained release schema")
-    for region, workflow in {**OLD_WORKFLOWS, "CH": CH_WORKFLOW}.items():
+    for region, workflow in {**OLD_WORKFLOWS, "DE_CORE": CORE_WORKFLOW, "CH": CH_WORKFLOW}.items():
+        if region == scope:
+            continue
         old = previous["producers"].get(region)
         if old is None:
-            if region == "CH":
+            if region == "CH" or (region == "DE_CORE" and scope == "DE_CORE"):
                 continue
             raise ValueError(f"missing retained provenance {region}")
         old_run = api.get(f"/actions/runs/{old['run_id']}")
@@ -83,9 +91,9 @@ def verify_candidate(api, repository, head, policy_hash, output, workspace, fetc
                                      destination, old["policy_sha256"])
         if authenticated != old:
             raise ValueError(f"retained {region} manifest not identical to trusted artifact")
-        wanted = set(FILES[region]) & set(old["files"])
-        if region == "DE":
-            wanted -= set(current)
+        wanted = set(RELEASE_SCOPES[region]) & set(old["files"])
+        if region == "DE" and (scope == "DE_CORE" or "DE_CORE" in previous["producers"]):
+            wanted -= set(RELEASE_SCOPES["DE_CORE"])
         aliases.extend(json.loads((destination / "audit.json").read_text())["aliases"])
         for name in wanted:
             candidate = destination / name
@@ -108,6 +116,7 @@ def verify_candidate(api, repository, head, policy_hash, output, workspace, fetc
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--head", required=True)
+    parser.add_argument("--scope", choices=sorted(CANDIDATE_SCOPES), default="DE_CORE")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
@@ -122,10 +131,10 @@ def main():
         raise ValueError("scope must be manually split into smaller PRs")
     foreign = [f["filename"] for f in files if f["filename"].startswith(("epg/", "data/usa", "config/us-epg", "scripts/build_us_epgs", ".github/workflows/update-usa-epg"))]
     if foreign:
-        raise ValueError(f"DE core PR contains unrelated product/source changes: {foreign}")
-    report = verify_candidate(api, repository, args.head, policy_digest(Path.cwd()), args.output, args.workspace)
+        raise ValueError(f"{args.scope} PR contains unrelated product/source changes: {foreign}")
+    report = verify_candidate(api, repository, args.head, policy_digest(Path.cwd()), args.output, args.workspace, scope=args.scope)
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
-    print("DE core exact-head artifact and all retained public products verified; no publication performed.")
+    print(f"{args.scope} exact-head artifact and all retained public products verified; no publication performed.")
 
 
 if __name__ == "__main__":
