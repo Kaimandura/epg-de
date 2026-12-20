@@ -26,9 +26,10 @@ CH has its own immutable artifact and independent Pages update, targeting
 CH-MASTER.xml.gz. Pages stages only the selected product scope, revalidates
 freshness after strict live image decoding, and preserves every other public
 product byte-for-byte with trusted artifact provenance. CH failure before
-first CH publication does not block DE_CORE. CH may publish before or after DE_CORE. If CH is first, the old full DE
-producer is authenticated and retained byte-for-byte, not certified against
-the new country policy; its Swiss IDs remain until the separate DE release. Legacy DE/USA Pages
+first CH publication does not block DE_CORE. First CH publication requires an already published independent DE_CORE,
+which was successfully released on 20 December 2026. A fresh DE run is not
+required for CH publication; the public DE_CORE files must match the trusted
+retained producer artifact byte-for-byte. Legacy DE/USA Pages
 staging preserves existing CH bytes where present. No test-only artifact may
 be deployed, no synthetic programme fillers, no weakened DE gates.
 
