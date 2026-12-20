@@ -1,7 +1,7 @@
 name: Update Switzerland master EPG
 on:
   push:
-    branches: [fix/de-core-independent, main]
+    branches: [fix/ch-master-v2, main]
     paths: ['scripts/**', 'config/**', '.github/workflows/update-ch-master.yml']
   workflow_dispatch:
   schedule:
@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Test Swiss country remap and independent publication
+        run: python -m unittest discover -s tests -p test_ch_remap.py -v
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -40,7 +42,7 @@ jobs:
       - name: Select native Switzerland and exact regional platform identities
         run: |
           python scripts/collect_channels.py --country CH --epg-root upstream/epg --feeds-csv upstream/database/data/feeds.csv --priority-file config/source-priority.txt --override-file config/channel-overrides.json --candidates build/ch/candidates.json --channels data/ch-channels.xml
-          python scripts/remap_candidates.py --candidates build/ch/candidates.json --remap-file config/channel-remaps.json --channels data/ch-channels.xml
+          python scripts/remap_candidates.py --country CH --candidates build/ch/candidates.json --remap-file config/channel-remaps.json --channels data/ch-channels.xml
           python scripts/isolate_platform_candidates.py --candidates build/ch/candidates.json --config config/platform-isolation.json --channels data/ch-channels.xml
           python scripts/country_scope.py candidates --scope CH --candidates build/ch/candidates.json --channels data/ch-channels.xml --evidence build/ch/non-ch-candidates.json
       - name: Build genuine Swiss programmes
@@ -72,6 +74,19 @@ jobs:
           args=()
           if [[ "$GITHUB_REF" != refs/heads/main ]]; then args=(--test-build); fi
           python scripts/release_bundle.py --region CH --source build/ch/reconciled --output build/ch/release "${args[@]}"
+      - name: Strict complete Swiss Master logo decoding and continuous freshness
+        run: |
+          python -m pip install -r requirements-test.txt
+          PYTHONPATH=scripts python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from stage_core_release import check_core
+          path = Path("build/ch/release/CH-MASTER.xml.gz")
+          result = check_core({path.name: path}, datetime.now(timezone.utc))
+          Path("build/ch/strict-live-audit.json").write_text(json.dumps(result, indent=2) + "\n")
+          print("CH Master fully decoded and fresh:", len(result["logos"]), "distinct logo URLs")
+          PY
       - name: Upload Swiss immutable producer artifact
         uses: actions/upload-artifact@v4
         with:
@@ -94,5 +109,6 @@ jobs:
             build/ch/reconciled/ch.xml.gz
             build/ch/reconciled/reconciliation.json
             build/ch/validation.json
+            build/ch/strict-live-audit.json
           if-no-files-found: warn
           retention-days: 90
