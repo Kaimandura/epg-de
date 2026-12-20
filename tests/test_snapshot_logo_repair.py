@@ -1,4 +1,4 @@
-"""Offline integration test for non-destructive nine-product logo staging."""
+"""Offline integration test for non-destructive multi-product logo staging."""
 import gzip
 import json
 import sys
@@ -43,7 +43,7 @@ class SnapshotLogoRepairTests(unittest.TestCase):
             overrides.write_text(json.dumps({"Exact.de": "https://assets.example.org/current.png"}), encoding="utf-8")
             output = root / "candidate"
             evidence = stage(source, output, channels, logos, overrides)
-            self.assertEqual(set(evidence), set(PRODUCTS.values()) - {"DE-AMAZON"})
+            self.assertEqual(set(evidence), {label for stem, label in PRODUCTS.items() if stem not in OPTIONAL})
             for stem, data in originals.items():
                 self.assertEqual((source / (stem + ".xml.gz")).read_bytes(), data)
                 with gzip.open(output / (stem + ".xml.gz"), "rb") as f:
@@ -54,7 +54,18 @@ class SnapshotLogoRepairTests(unittest.TestCase):
                 self.assertEqual([p.findtext("title") for p in guide.findall("programme")],
                                  ["News", "Arts"])
             self.assertTrue((output / "logo-stage-evidence.json").is_file())
+            with gzip.open(source / "ch.xml.gz", "wb") as handle:
+                handle.write(xml)
+            original_ch = (source / "ch.xml.gz").read_bytes()
+            ch_output = root / "candidate-with-ch"
+            ch_evidence = stage(source, ch_output, channels, logos, overrides)
+            self.assertIn("CH-MASTER", ch_evidence)
+            self.assertEqual((source / "ch.xml.gz").read_bytes(), original_ch)
+            with gzip.open(ch_output / "ch.xml.gz", "rb") as f:
+                ch = ET.parse(f).getroot()
+            self.assertEqual([p.findtext("title") for p in ch.findall("programme")], ["News", "Arts"])
 
 
 if __name__ == "__main__":
     unittest.main()
+
