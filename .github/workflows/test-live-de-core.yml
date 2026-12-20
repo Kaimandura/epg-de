@@ -333,6 +333,22 @@ jobs:
           python scripts/audit_programme_freshness.py --region DE_CORE --directory build/reconciled-de --report build/core-seal-freshness.json
           python scripts/release_bundle.py --test-build --region DE_CORE --source build/reconciled-de --output build/release-de
 
+      - name: Strict complete DE core logo decoding and continuous freshness
+        run: |
+          python -m pip install -r requirements-test.txt
+          PYTHONPATH=scripts python - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from stage_core_release import check_core
+          files = {path.name: path for path in Path("build/release-de").glob("DE-*.xml.gz")}
+          if set(files) != {"DE-MASTER.xml.gz", "DE-SAMSUNG.xml.gz", "DE-MAGENTA.xml.gz"}:
+              raise ValueError("unexpected DE core product set")
+          audit = check_core(files, datetime.now(timezone.utc))
+          Path("build/de-core-final-audit.json").write_text(json.dumps(audit, indent=2) + "\n")
+          print("Fully decoded and fresh:", sorted(files), "unique logos:", len(audit["logos"]))
+          PY
+
       - name: Preserve Germany reconciliation evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -340,6 +356,7 @@ jobs:
           name: de-reconciliation-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             build/core-seal-freshness.json
+            build/de-core-final-audit.json
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
             build/reconciled-de/detached-master/records.xml.gz
