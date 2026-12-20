@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from release_policy import (RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, audit,
+from release_policy import (RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, DETACHED_MASTER_IDS, audit,
                             configured_aliases, identity_groups, inspect,
                             master_projection, timestamp, validate_file_set,
                             verify_projection_source_schedules)
@@ -123,13 +123,20 @@ def reconcile(paths, output, region, mapping=None):
         with mapping.open(encoding='utf-8-sig', newline='') as stream:
             official = {r['xmltv_id'] for r in csv.DictReader(stream)}
     channels = []
+    detached_rows = {}
+    detached_scope = region in {"DE", "DE_CORE"}
+    source_programmes = 0
     for label, path in paths.items():
-        rows, errors, _ = inspect(path, label)
+        rows, errors, summary = inspect(path, label)
+        source_programmes += summary["programmes"]
         # Quarantine invalid explicit intervals, but no other integrity error
         # is a licence to modify data or to ignore a missing required channel.
         fatal = [e for e in errors if 'non-positive programme duration' not in e]
         if fatal:
             raise ValueError('\n'.join(fatal[:20]))
+        if detached_scope and label == "DE-MASTER.xml.gz":
+            detached_rows = {c.id: c.count for c in rows if c.id in DETACHED_MASTER_IDS}
+            rows = [c for c in rows if c.id not in DETACHED_MASTER_IDS]
         channels.extend(rows)
     groups, evidence = identity_groups(channels, aliases)
     plan, destinations, canonical, owners, projected_ids = {}, {}, {}, {}, {}
@@ -153,6 +160,16 @@ def reconcile(paths, output, region, mapping=None):
         else:
             canonical[number] = winner.id
             projected_ids[number] = {label: [winner.id] for label in targets}
+        # A detached exact ID cannot be reintroduced by the provider
+        # projection. Preserve its independent owner. Never discard an
+        # additional, non-approved native Master identity to do this.
+        if (detached_scope and "DE-MASTER.xml.gz" in projected_ids[number]
+                and set(projected_ids[number]["DE-MASTER.xml.gz"]) & DETACHED_MASTER_IDS):
+            if (any(c.file == "DE-MASTER.xml.gz" for c in group)
+                    or "DE-MASTER.xml.gz" == winner.file):
+                raise ValueError(f"detached ID would erase a retained Master identity: {winner.id}")
+            targets = [target for target in targets if target != "DE-MASTER.xml.gz"]
+            del projected_ids[number]["DE-MASTER.xml.gz"]
         destinations[number] = targets
         owners[number] = (winner.file, winner.id)
         for c in group:
@@ -167,6 +184,40 @@ def reconcile(paths, output, region, mapping=None):
     alternatives_count = 0
     input_programmes = 0
     conflicts = []
+    detached_counts = Counter()
+    detached_channel_counts = Counter()
+    detached_manifest = None
+    if detached_scope:
+        # Keep exact original XMLTV records separately, outside the released
+        # product filenames. The ordinary source is neither edited nor deleted.
+        archive_dir = output / "detached-master"
+        archive_dir.mkdir()
+        archive = archive_dir / "records.xml.gz"
+        with archive.open("wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as stream:
+            stream.write(b'<?xml version="1.0" encoding="utf-8"?>\n<tv>\n')
+            for node in elements(paths["DE-MASTER.xml.gz"]):
+                cid = node.get("id") if node.tag == "channel" else node.get("channel")
+                if cid not in detached_rows:
+                    continue
+                stream.write(ET.tostring(node, encoding="utf-8") + b"\n")
+                if node.tag == "channel":
+                    detached_channel_counts[cid] += 1
+                else:
+                    detached_counts[cid] += 1
+            stream.write(b"</tv>\n")
+        if (set(detached_channel_counts) != set(detached_rows)
+                or any(n != 1 for n in detached_channel_counts.values())
+                or sum(detached_counts.values()) < sum(detached_rows.values())):
+            raise ValueError("detached Master archive does not conserve source records")
+        detached_manifest = {
+            "approved_ids": sorted(DETACHED_MASTER_IDS),
+            "present_ids": sorted(detached_rows),
+            "channels": len(detached_rows),
+            "programmes": sum(detached_counts.values()),
+            "programme_counts": dict(sorted(detached_counts.items())),
+            "reason": "user-approved independent scope; source programmes not certified fresh",
+            "evidence": "detached-master/records.xml.gz",
+        }
     with (output / 'quarantine.jsonl').open('w', encoding='utf-8') as quarantine, (output / 'schedule-alternatives.jsonl').open('w', encoding='utf-8') as alternatives:
         ranked_paths = sorted(paths.items(), key=lambda item: {'DE-MAGENTA.xml.gz':0,'DE-PLUTO.xml.gz':1,'DE-MASTER.xml.gz':2,'DE-SAMSUNG.xml.gz':3,'DE-AMAZON.xml.gz':4}.get(item[0],10))
         def ordered_records():
@@ -176,6 +227,8 @@ def reconcile(paths, output, region, mapping=None):
                 for label, path in ranked_paths:
                     for node in elements(path):
                         cid = node.get('id') if node.tag == 'channel' else node.get('channel')
+                        if detached_scope and label == "DE-MASTER.xml.gz" and cid in detached_rows:
+                            continue
                         if ((label,cid) == owners[plan[(label,cid)]]) == owner_pass:
                             yield label,node
         for label, node in ordered_records():
@@ -230,7 +283,8 @@ def reconcile(paths, output, region, mapping=None):
             connection.execute('INSERT OR REPLACE INTO programmes VALUES(?,?,?,?,?,?)', (*key,title,payload,origin))
         connection.commit()
     kept = connection.execute('SELECT COUNT(*) FROM programmes').fetchone()[0]
-    if input_programmes != kept + merged + quarantined + alternatives_count:
+    if (input_programmes != kept + merged + quarantined + alternatives_count
+            or source_programmes != input_programmes + sum(detached_counts.values())):
         raise ValueError('programme conservation accounting failed')
     report = {'region': region, 'input_programmes': input_programmes, 'quarantined': quarantined,
               'unique_retained_programmes': kept, 'metadata_merged_records': merged,
@@ -239,6 +293,9 @@ def reconcile(paths, output, region, mapping=None):
               'mapping': [{'source_file': f, 'source_id': cid, 'canonical_id': canonical[n],
                            'owner': destinations[n][0], 'published_ids': projected_ids[n]}
                           for (f,cid),n in sorted(plan.items())]}
+    if detached_manifest is not None:
+        report["detached_master"] = detached_manifest
+        report["original_input_programmes"] = source_programmes
     (output / 'reconciliation.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     counts = {}
     for label, stem in RELEASE_SCOPES[region].items():
@@ -285,6 +342,10 @@ def reconcile(paths, output, region, mapping=None):
     report['input_sha256'] = {name:digest(path) for name,path in paths.items()}
     report['output_sha256'] = {name:digest(output/RELEASE_SCOPES[region][name]) for name in counts}
     report['evidence_sha256'] = {name:digest(output/name) for name in ('quarantine.jsonl','schedule-alternatives.jsonl')}
+    if detached_manifest is not None:
+        archive_name = detached_manifest["evidence"]
+        report["evidence_sha256"][archive_name] = digest(output / archive_name)
+        detached_manifest["sha256"] = report["evidence_sha256"][archive_name]
     report['retired_empty_feeds'] = sorted(set(RELEASE_SCOPES[region])-set(counts))
     report['audit'] = result
     report['status'] = result['status']
