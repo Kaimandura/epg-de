@@ -70,6 +70,9 @@ jobs:
       - name: Test reviewed master identity projections
         run: python -m unittest discover -s tests -p test_master_projection.py -v
 
+      - name: Test Swiss country partition and independent Pages preservation
+        run: python -m unittest discover -s tests -p test_country_scope.py -v
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -134,6 +137,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Separate Swiss native candidates while retaining independent Samsung providers
+        run: python scripts/country_scope.py candidates --scope DE --candidates build/candidates.json --channels data/de-channels.xml --evidence build/ch-independent/candidates.json
+      - name: Preserve Swiss candidate source inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch-independent-candidates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/ch-independent/
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Build staged guide with bounded parallel fallback
         run: |
           python scripts/build_epg.py \
@@ -181,6 +194,19 @@ jobs:
             build/publish/de.xml \
             build/publish/platforms/samsung.xml \
             build/publish/platforms/magenta.xml
+
+      - name: Preserve and remove all Swiss Master records after platform export
+        run: |
+          mkdir -p build/ch-independent
+          python scripts/country_scope.py guide --scope CH --allow-empty --source build/publish/de.xml --output build/ch-independent/master-records.xml.gz
+          python scripts/country_scope.py guide --scope DE --source build/publish/de.xml --output build/publish/de.xml
+      - name: Preserve original Swiss Master records
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch-independent-records-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/ch-independent/master-records.xml.gz
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Quarantine DE-MASTER independently before platform gates
         run: python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
