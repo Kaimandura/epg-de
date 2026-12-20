@@ -16,6 +16,15 @@ from release_bundle import seal, policy_digest
 from release_policy import FILES, audit, configured_aliases
 
 
+def snapshot_regions(input_dir):
+    """CH is independent and optional until a CH snapshot actually exists.
+
+    DE and USA remain mandatory. A present CH file must pass every gate.
+    """
+    return [region for region in FILES
+            if region != "CH" or (input_dir / FILES["CH"]["CH-MASTER.xml.gz"]).is_file()]
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--output',type=Path,required=True)
@@ -24,7 +33,7 @@ def main():
     args.output.mkdir(parents=True,exist_ok=False)
     paths={}
     results={}
-    for region in FILES:
+    for region in snapshot_regions(args.input_dir):
         source={name:args.input_dir/stem for name,stem in FILES[region].items() if (args.input_dir/stem).exists()}
         mapping=Path('reports/usa-channel-mapping.csv') if region=='USA' else None
         target=args.output/region
@@ -64,7 +73,7 @@ def main():
                 'source_sha':source_sha,
                 'run_id':int(os.environ.get('GITHUB_RUN_ID','0')),'run_attempt':int(os.environ.get('GITHUB_RUN_ATTEMPT','1')),
                 'policy_sha256':policy_digest(Path.cwd()),'test_only':True}
-    for region in FILES:
+    for region in results:
         seal(args.output/region,args.output/f'bundle-{region}',region,provenance,configured_aliases(mapping=us/'usa-channel-mapping.csv'))
     print('Proposed snapshot release passed all integrity, identity, USA and conservation gates.')
 
