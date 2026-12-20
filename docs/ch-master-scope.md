@@ -26,7 +26,10 @@ CH has its own immutable artifact and independent Pages update, targeting
 CH-MASTER.xml.gz. Pages stages only the selected product scope, revalidates
 freshness after strict live image decoding, and preserves every other public
 product byte-for-byte with trusted artifact provenance. CH failure before
-first CH publication does not block DE_CORE. After first independent DE_CORE
-publication, CH may publish without a new DE producer. Legacy DE/USA Pages
+first CH publication does not block DE_CORE. CH may publish before or after DE_CORE. If CH is first, the old full DE
+producer is authenticated and retained byte-for-byte, not certified against
+the new country policy; its Swiss IDs remain until the separate DE release. Legacy DE/USA Pages
 staging preserves existing CH bytes where present. No test-only artifact may
 be deployed, no synthetic programme fillers, no weakened DE gates.
+
+The first CH live run 50636133185 failed applying the unrelated German CrimeTime.us@SD remap to a CH-only collection. The new country-specific remap selector ignores only rules with neither source nor target in CH; every CH-involving rule remains mandatory. The default DE remap behavior is unchanged.
