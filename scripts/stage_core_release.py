@@ -104,10 +104,9 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
             manifest = fetch_bundle(api, repository, run, region, workflow, workspace/region, old["policy_sha256"])
             if manifest != old:
                 raise ValueError(f"previous {region} manifest not identical to trusted artifact")
-        elif region == "DE_CORE":
-            raise ValueError("first CH deployment requires published, independently scoped DE_CORE")
         else:
-            # CH may not yet be ready; it must not block first DE_CORE release.
+            # Either first release may precede the other. When CH is first,
+            # the entire previous, authenticated DE producer is retained below.
             continue
         manifests[region] = manifest
         for name in RELEASE_SCOPES[region]:
@@ -127,7 +126,10 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
         if m != old:
             raise ValueError(f"previous {region} manifest not identical to trusted artifact")
         manifests[region] = m
-        wanted = ({"DE-PLUTO.xml.gz"} | ({"DE-AMAZON.xml.gz"} if "DE-AMAZON.xml.gz" in m["files"] else set())) if region == "DE" else set(FILES["USA"])
+        if region == "DE" and "DE_CORE" in manifests:
+            wanted = {"DE-PLUTO.xml.gz"} | ({"DE-AMAZON.xml.gz"} if "DE-AMAZON.xml.gz" in m["files"] else set())
+        else:
+            wanted = set(FILES[region]) & set(m["files"])
         for name in sorted(wanted):
             candidate = workspace/region/name
             public = fetch(base + name)
@@ -142,7 +144,16 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
     aliases = []
     for region in manifests:
         aliases.extend(json.loads((workspace/region/"audit.json").read_text())["aliases"])
-    combined = audit(paths, aliases)
+    legacy_de_retained = scope == "CH" and "DE_CORE" not in manifests
+    if legacy_de_retained:
+        # The old DE artifact predates the new country policy and may still
+        # contain Swiss IDs. Its successful producer audit, manifest, and
+        # public byte hashes have already been authenticated above. Do not
+        # advertise it as current-policy-clean or change its bytes. The new
+        # CH artifact must pass the full current-policy audit on its own.
+        combined = audit(current)
+    else:
+        combined = audit(paths, aliases)
     if combined["status"] != "passed":
         raise ValueError("combined retained/core identity audit failed: " + json.dumps(combined)[:5000])
     fresh = check(current, datetime.now(timezone.utc))
@@ -158,6 +169,8 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
     (output/"release.json").write_text(json.dumps({
         "schema": 1, "producers": manifests, "audit": combined,
         "scope": scope, "product_origins": origins, "fresh_scope": sorted(current),
+        "legacy_de_retained_pending_independent_de_core": legacy_de_retained,
+        "current_policy_audit_scope": sorted(current if legacy_de_retained else paths),
         "retained_unchanged_not_validated_for_freshness": retained,
         "previous_release_sha256": hashlib.sha256(previous_bytes).hexdigest(),
         "core_live_validation": fresh,
