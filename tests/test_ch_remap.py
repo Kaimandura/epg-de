@@ -1,4 +1,4 @@
-"""Swiss-only remap selection and first deployment before independent DE."""
+"""Swiss-only remap selection and independent CH deployment after published DE_CORE."""
 import json
 import subprocess
 import sys
@@ -61,36 +61,27 @@ class SwissRemapTests(unittest.TestCase):
 import test_country_scope as fixture
 
 class FirstSwissStageTests(fixture.SwissStageTests):
-    def test_ch_can_publish_before_first_de_core(self):
+    def test_ch_requires_published_independent_de_core(self):
         self.add_swiss(False)
         base="https://owner.github.io/repo/"
         previous=json.loads(self.public[base+"release.json"])
         previous["producers"].pop("DE_CORE")
         self.public[base+"release.json"]=json.dumps(previous).encode()
-        # Restore the preceding full DE producer's exact bytes.
+        # A previous legacy DE bundle is not sufficient. Require DE_CORE
+        # provenance from the already published release, not a new DE build.
         for name in ("DE-MASTER.xml.gz","DE-MAGENTA.xml.gz","DE-SAMSUNG.xml.gz"):
             self.public[base+name]=(self.bundle_dirs["DE"]/name).read_bytes()
-        self.api.data.pop("/actions/workflows/update-de-core.yml/runs?branch=main&status=success&per_page=100")
-        retained=self.stage(scope="CH")
-        self.assertIn("DE-MASTER.xml.gz",retained)
-        result=json.loads((self.root/"out/release.json").read_text())
-        self.assertTrue(result["legacy_de_retained_pending_independent_de_core"])
-        self.assertEqual(result["fresh_scope"],["CH-MASTER.xml.gz"])
-        self.assertEqual(result["current_policy_audit_scope"],["CH-MASTER.xml.gz"])
-        self.assertEqual((self.root/"out/DE-MASTER.xml.gz").read_bytes(),
-                         self.public[base+"DE-MASTER.xml.gz"])
+        with self.assertRaisesRegex(ValueError,"first CH deployment requires published, independently scoped DE_CORE"):
+            self.stage(scope="CH")
+        self.assertFalse((self.root/"out").exists())
 
-    def test_ch_first_refuses_changed_retained_de_bytes(self):
+    def test_ch_refuses_changed_retained_de_core_bytes(self):
         self.add_swiss(False)
         base="https://owner.github.io/repo/"
-        previous=json.loads(self.public[base+"release.json"])
-        previous["producers"].pop("DE_CORE")
-        self.public[base+"release.json"]=json.dumps(previous).encode()
-        for name in ("DE-MASTER.xml.gz","DE-MAGENTA.xml.gz","DE-SAMSUNG.xml.gz"):
-            self.public[base+name]=(self.bundle_dirs["DE"]/name).read_bytes()
         self.public[base+"DE-MASTER.xml.gz"]=b"corrupt"
         with self.assertRaisesRegex(ValueError,"retained live bytes differ"):
             self.stage(scope="CH")
+        self.assertFalse((self.root/"out").exists())
 
 if __name__=="__main__":
     unittest.main()
