@@ -191,6 +191,35 @@ def write_xml_and_gzip(root: ET.Element, xml_path: Path) -> None:
             raise RuntimeError(f"gzip roundtrip mismatch: {gzip_path}")
 
 
+def apply_verified_url_rewrites(root: ET.Element, rewrites: dict[str, str]) -> int:
+    """Replace only exact audited source URLs, keeping every other icon unchanged."""
+    count = 0
+    for channel in root.findall("channel"):
+        for icon in channel.findall("icon"):
+            source = (icon.get("src") or "").strip()
+            replacement = rewrites.get(source)
+            if replacement is not None:
+                if not replacement.startswith("https://"):
+                    raise ValueError(f"{channel.get('id')}: verified URL must use HTTPS")
+                icon.set("src", replacement)
+                count += 1
+    return count
+
+
+def load_verified_url_rewrites() -> dict[str, str]:
+    path = Path(__file__).resolve().parents[1] / "config/logo-url-rewrites.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or any(
+        not isinstance(source, str) or not source.startswith("https://")
+        or not isinstance(replacement, str) or not replacement.startswith("https://")
+        for source, replacement in data.items()
+    ):
+        raise ValueError("invalid verified logo URL mapping")
+    return data
+
+
 def enrich_file(
     path: Path,
     known_ids: set[str],
@@ -281,6 +310,7 @@ def enrich_file(
         if any(node.attrib.get("src", "").strip() for node in channel.findall("icon"))
     )
 
+    rewritten = apply_verified_url_rewrites(root, load_verified_url_rewrites())
     write_xml_and_gzip(root, path)
 
     roundtrip = ET.parse(path).getroot()
@@ -300,6 +330,7 @@ def enrich_file(
         "logos_added_exact": exact_added,
         "logos_added_unique_name": name_added,
         "logo_overrides_applied": overrides_applied,
+        "exact_verified_urls_rewritten": rewritten,
         "logos_replaced_unreliable_source": unreliable_source_replaced,
         "with_logo_after": after,
         "missing_logo_after": missing,
@@ -352,6 +383,7 @@ def main() -> int:
         "logos_added_exact",
         "logos_added_unique_name",
         "logo_overrides_applied",
+        "exact_verified_urls_rewritten",
         "logos_replaced_unreliable_source",
         "with_logo_after",
         "missing_logo_after",
@@ -367,3 +399,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
