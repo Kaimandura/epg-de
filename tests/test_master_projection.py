@@ -1,0 +1,146 @@
+"""Reviewed native master identity with exact, backward-compatible Samsung IDs."""
+import gzip
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from release_policy import audit, MAGENTA_REQUIRED, RELEASE_SCOPES
+from reconcile_release import reconcile, compare_lkg
+
+MASTER = "DE-MASTER.xml.gz"
+SAMSUNG = "DE-SAMSUNG.xml.gz"
+MAGENTA = "DE-MAGENTA.xml.gz"
+NATIVE = "DeluxeDance.de@SD"
+AT = "SamsungTVPlus.at.AT23000017K"
+CH = "SamsungTVPlus.ch.CH2300001O9"
+NAME = "Deluxe Dance by Kontor"
+TITLES = ["Dance Night", "Get Going", "Just Dance", "Club Power",
+          "KONTOR DJ NIGHT x TEUFEL"]
+
+
+def guide(path, rows):
+    root = ET.Element("tv")
+    for cid, name, schedule in rows:
+        c = ET.SubElement(root, "channel", id=cid)
+        ET.SubElement(c, "display-name").text = name
+        ET.SubElement(c, "icon", src="https://example.org/logo.png")
+    for cid, name, schedule in rows:
+        for i, title in schedule:
+            p = ET.SubElement(root, "programme", channel=cid,
+                              start=f"20261219{10+i:02}0000 +0000",
+                              stop=f"20261219{11+i:02}0000 +0000")
+            ET.SubElement(p, "title").text = title
+    path.write_bytes(gzip.compress(ET.tostring(root, encoding="utf-8"), mtime=0))
+
+
+def read(path):
+    return ET.fromstring(gzip.decompress(path.read_bytes()))
+
+
+class MasterProjectionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.paths = {name: self.root / name for name in RELEASE_SCOPES["DE_CORE"]}
+        self.native = list(enumerate(TITLES))
+        self.alias = [(i, TITLES[i].upper()) for i in range(1, 4)]
+        guide(self.paths[MAGENTA], [(cid, cid, [(0, "Sport")]) for cid in MAGENTA_REQUIRED])
+        self.make_inputs()
+
+    def make_inputs(self, native=True, at=True, ch=True, duplicate=False):
+        rows = [(NATIVE, NAME+" HD", self.native)] if native else []
+        if duplicate:
+            rows.append((CH, NAME, self.alias))
+        rows.append(("Silverline.de", "Silverline", [(0, "Movie")]))
+        guide(self.paths[MASTER], rows)
+        rows = [(AT, NAME+" [Samsung TV Plus]", self.alias)] if at else []
+        if ch:
+            rows.append((CH, NAME+" [Samsung TV Plus]", self.alias))
+        rows.append(("SamsungTVPlus.de.other", "Other station", [(0, "Other")]))
+        guide(self.paths[SAMSUNG], rows)
+
+    def test_exact_canonical_master_and_compatible_provider_projections(self):
+        self.make_inputs(duplicate=True)
+        self.assertEqual(audit(self.paths)["status"], "failed")
+        out = self.root / "out"
+        report = reconcile(self.paths, out, "DE_CORE")
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["audit"]["identity_violations"], [])
+        master, samsung = read(out/"de.xml.gz"), read(out/"samsung.xml.gz")
+        self.assertEqual([c.get("id") for c in master.findall("channel")
+                          if c.get("id") in {NATIVE, AT, CH}], [NATIVE])
+        self.assertEqual({c.get("id") for c in samsung.findall("channel")
+                          if c.get("id") in {NATIVE, AT, CH}}, {AT, CH})
+        for cid, root in [(NATIVE, master), (AT, samsung), (CH, samsung)]:
+            p = [x for x in root.findall("programme") if x.get("channel") == cid]
+            self.assertEqual([x.findtext("title") for x in p], TITLES)
+        mapping = [r for r in report["mapping"] if r["source_id"] in {AT, CH}]
+        self.assertTrue(all(r["canonical_id"] == NATIVE for r in mapping))
+        self.assertEqual(compare_lkg(report, report, "DE_CORE"), [])
+
+    def test_verified_samsung_fallback_retains_master_id(self):
+        self.make_inputs(native=False, at=False)
+        out = self.root/"out"
+        self.assertEqual(reconcile(self.paths, out, "DE_CORE")["status"], "passed")
+        self.assertIn(NATIVE, {c.get("id") for c in read(out/"de.xml.gz").findall("channel")})
+        self.assertNotIn(AT, {c.get("id") for c in read(out/"samsung.xml.gz").findall("channel")})
+
+    def test_wrong_name_fails_closed(self):
+        guide(self.paths[SAMSUNG], [(CH, "Different station", self.alias)])
+        with self.assertRaisesRegex(ValueError, "source name changed"):
+            reconcile(self.paths, self.root/"out", "DE_CORE")
+
+    def test_conflicting_schedule_fails_closed(self):
+        guide(self.paths[SAMSUNG], [(CH, NAME, [(1, "Completely different programme")])])
+        with self.assertRaisesRegex(ValueError, "conflicting source schedule"):
+            reconcile(self.paths, self.root/"out", "DE_CORE")
+
+    def test_extra_master_alias_rejected_even_with_equal_programmes(self):
+        out = self.root/"out"
+        reconcile(self.paths, out, "DE_CORE")
+        master = read(out/"de.xml.gz")
+        native = next(c for c in master.findall("channel") if c.get("id") == NATIVE)
+        clone = ET.fromstring(ET.tostring(native))
+        clone.set("id", CH)
+        master.insert(0, clone)
+        for p in list(master.findall("programme")):
+            if p.get("channel") == NATIVE:
+                copy = ET.fromstring(ET.tostring(p))
+                copy.set("channel", CH)
+                master.append(copy)
+        (out/"de.xml.gz").write_bytes(gzip.compress(ET.tostring(master)))
+        result = audit({label: out/stem for label, stem in RELEASE_SCOPES["DE_CORE"].items()})
+        self.assertEqual(result["status"], "failed")
+        self.assertTrue(result["identity_violations"])
+
+    def test_projected_schedule_mismatch_rejected(self):
+        out = self.root/"out"
+        reconcile(self.paths, out, "DE_CORE")
+        samsung = read(out/"samsung.xml.gz")
+        p = next(p for p in samsung.findall("programme") if p.get("channel") == CH)
+        p.find("title").text = "Changed programme"
+        (out/"samsung.xml.gz").write_bytes(gzip.compress(ET.tostring(samsung)))
+        result = audit({label: out/stem for label, stem in RELEASE_SCOPES["DE_CORE"].items()})
+        self.assertEqual(result["status"], "failed")
+        self.assertTrue(any("schedule mismatch" in e for e in result["errors"]))
+
+    def test_unrelated_same_name_region_not_folded(self):
+        # Only the two reviewed exact IDs may be projected, even if an
+        # unrelated source happens to simulcast the same titles.
+        guide(self.paths[SAMSUNG], [(CH, NAME, self.alias),
+                                  ("SamsungTVPlus.uk.unreviewed", NAME, self.alias)])
+        out = self.root/"out"
+        report = reconcile(self.paths, out, "DE_CORE")
+        self.assertEqual(report["status"], "passed")
+        self.assertIn("SamsungTVPlus.uk.unreviewed",
+                      {c.get("id") for c in read(out/"de.xml.gz").findall("channel")})
+
+
+if __name__ == "__main__":
+    unittest.main()
