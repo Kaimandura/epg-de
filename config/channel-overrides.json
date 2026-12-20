@@ -361,6 +361,15 @@
       "lang": "de",
       "expected_source_name": "ZWEI MUSIC TELEVISION",
       "evidence": "Exact provider station 340046376443; 23 matching timed programme titles against run 50624019494; official schedule fills 2026-12-20 11:00-12:45 UTC with Genius. See docs/de-core-source-repairs.md."
+    },
+    {
+      "xmltv_id": "Eurosport2.fr@Germany",
+      "name": "Eurosport 2",
+      "site": "epgshare01.online",
+      "site_id": "DE1#Eurosport.2.de",
+      "lang": "de",
+      "expected_source_name": "Eurosport 2",
+      "evidence": "Exact German upstream ID and verified DE1 XMLTV download 2026-12-20; 51 matching UTC intervals and equivalent sports programme titles with Blue Germany feed in run 50636132969. Genuine 14:00–14:45 UTC programme covers final gap. See docs/de-core-source-repairs.md."
     }
   ]
 }
