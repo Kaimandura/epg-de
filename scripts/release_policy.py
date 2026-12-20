@@ -34,6 +34,21 @@ RELEASE_SCOPES = {**FILES, "DE_CORE": {
 
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 
+# Explicit user-approved DE-MASTER scope, based on the verified freshness
+# report of run 50606782237 (artifact 17359232359). This is not a dynamic
+# exclusion of failing channels. Other regional IDs and products remain.
+DETACHED_MASTER_IDS = frozenset({
+    "CartoonNetworkCEE.uk@Romania",
+    "Eurosport1.fr@Romania",
+    "Eurosport2.fr@Romania",
+    "GloryKickboxing.us@UK",
+    "INPLUS.nl@SD",
+    "MovieSphere.us@AU",
+    "MovieSphere.us@ES",
+    "RedBullTV.at@US",
+    "RiffTrax.us@US",
+})
+
 # These are explicit, reviewed *programme* identities, not name-only aliases.
 # The separate Samsung product keeps the historical regional IDs; only the
 # DE-MASTER projection is canonicalized. All projections must have identical
@@ -321,6 +336,10 @@ def audit(paths, aliases=None, require_active=True):
             rows, issues, counts = inspect(Path(path), label, require_active)
             channels.extend(rows)
             errors.extend(issues)
+            if label == "DE-MASTER.xml.gz":
+                present = sorted(c.id for c in rows if c.id in DETACHED_MASTER_IDS)
+                if present:
+                    errors.append(f"{label}: detached channel IDs present: {present}")
             summaries[label] = counts
         except (OSError, ValueError, ET.ParseError) as exc:
             errors.append(f"{label}: {exc}")
