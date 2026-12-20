@@ -90,7 +90,7 @@ jobs:
           if-no-files-found: warn
   production-snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/de-core-independent' && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'fix/ch-master-v2') && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
     steps:
@@ -105,31 +105,35 @@ jobs:
         id: scope
         env:
           IS_DE_CORE: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/de-core-independent' && github.event.pull_request.head.repo.full_name == github.repository }}
+          IS_CH: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/ch-master-v2' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           if [[ "$IS_DE_CORE" == true ]]; then
             echo "scope=DE_CORE" >> "$GITHUB_OUTPUT"
+          elif [[ "$IS_CH" == true ]]; then
+            echo "scope=CH" >> "$GITHUB_OUTPUT"
           else
             echo "scope=legacy-global" >> "$GITHUB_OUTPUT"
           fi
-      - name: Verify the exact-head independent DE candidate and preserved public products
-        if: steps.scope.outputs.scope == 'DE_CORE'
+      - name: Verify the exact-head independent country candidate and preserved public products
+        if: steps.scope.outputs.scope != 'legacy-global'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          SCOPE: ${{ steps.scope.outputs.scope }}
         run: |
-          python scripts/verify_core_candidate.py --head "$PR_HEAD" --pull-number "$PR_NUMBER" --output build/core-proof --workspace build/retained --report build/core-approval.json
+          python scripts/verify_core_candidate.py --scope "$SCOPE" --head "$PR_HEAD" --pull-number "$PR_NUMBER" --output build/core-proof --workspace build/retained --report build/core-approval.json
       - uses: actions/upload-artifact@v4
-        if: steps.scope.outputs.scope == 'DE_CORE'
+        if: steps.scope.outputs.scope != 'legacy-global'
         with:
-          name: epg-test-de-core-${{ github.run_id }}-${{ github.run_attempt }}
+          name: epg-test-scoped-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             build/core-proof/
             build/core-approval.json
           compression-level: 0
           if-no-files-found: error
       - name: Fetch logo identity metadata for an isolated release candidate
-        if: steps.scope.outputs.scope != 'DE_CORE'
+        if: steps.scope.outputs.scope == 'legacy-global'
         shell: bash
         run: |
           set -euo pipefail
@@ -141,7 +145,7 @@ jobs:
             https://raw.githubusercontent.com/iptv-org/database/d1d05d0011c7c2b588b486c50afa57b9191d3808/data/logos.csv \
             -o build/identity-source/logos.csv
       - name: Stage non-destructive nine-product logo repairs and preserve programmes
-        if: steps.scope.outputs.scope != 'DE_CORE'
+        if: steps.scope.outputs.scope == 'legacy-global'
         id: stage_logo_candidate
         run: |
           python scripts/stage_snapshot_logo_repair.py \
@@ -149,30 +153,30 @@ jobs:
             --channels-csv build/identity-source/channels.csv \
             --logos-csv build/identity-source/logos.csv
       - name: Inventory all nine candidate XMLTV products and logos
-        if: steps.scope.outputs.scope != 'DE_CORE'
+        if: steps.scope.outputs.scope == 'legacy-global'
         run: python scripts/audit_all_epg_products.py --directory build/snapshot-logo-input --report build/all-epg-quality.json
       - name: Audit candidate logos with full image decoding
-        if: ${{ !cancelled() && steps.scope.outputs.scope != 'DE_CORE' && steps.stage_logo_candidate.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.scope.outputs.scope == 'legacy-global' && steps.stage_logo_candidate.outcome == 'success' }}
         run: python scripts/audit_public_logo_decode.py --directory build/snapshot-logo-input --report build/all-epg-logo-reachability.json --gap-csv build/logo-repair-queue.csv
       - name: Reconcile and audit the proposed release from the pinned snapshot
-        if: steps.scope.outputs.scope != 'DE_CORE'
+        if: steps.scope.outputs.scope == 'legacy-global'
         run: python scripts/validate_release_snapshot.py --input-dir build/snapshot-logo-input --output build/snapshot
       - uses: actions/upload-artifact@v4
-        if: steps.scope.outputs.scope != 'DE_CORE'
+        if: steps.scope.outputs.scope == 'legacy-global'
         with:
           name: epg-test-de-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/snapshot/bundle-DE/
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: steps.scope.outputs.scope != 'DE_CORE'
+        if: steps.scope.outputs.scope == 'legacy-global'
         with:
           name: epg-test-usa-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/snapshot/bundle-USA/
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && steps.scope.outputs.scope != 'DE_CORE' }}
+        if: ${{ always() && steps.scope.outputs.scope == 'legacy-global' }}
         with:
           name: production-snapshot-evidence
           path: |
@@ -198,14 +202,15 @@ jobs:
         with:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
-        if: needs.production-snapshot.outputs.scope == 'DE_CORE'
+        if: needs.production-snapshot.outputs.scope != 'legacy-global'
         with:
-          name: epg-test-de-core-${{ github.run_id }}-${{ github.run_attempt }}
+          name: epg-test-scoped-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/core-artifact
-      - name: Exercise the exact immutable DE test bundle roundtrip without deployment
-        if: needs.production-snapshot.outputs.scope == 'DE_CORE'
+      - name: Exercise the exact immutable country test bundle roundtrip without deployment
+        if: needs.production-snapshot.outputs.scope != 'legacy-global'
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          SCOPE: ${{ needs.production-snapshot.outputs.scope }}
         run: |
           PYTHONPATH=scripts python - <<'PY'
           import json, os
@@ -213,18 +218,18 @@ jobs:
           from release_bundle import verify, policy_digest
           root = Path("build/core-artifact")
           evidence = json.loads((root / "core-approval.json").read_text())
-          manifest = verify(root / "core-proof", "DE_CORE", {"repository": os.environ["GITHUB_REPOSITORY"], "source_sha": os.environ["PR_HEAD"], "test_only": True, "policy_sha256": policy_digest(Path.cwd())})
+          manifest = verify(root / "core-proof", os.environ["SCOPE"], {"repository": os.environ["GITHUB_REPOSITORY"], "source_sha": os.environ["PR_HEAD"], "test_only": True, "policy_sha256": policy_digest(Path.cwd())})
           if evidence["status"] != "passed" or evidence["test_only"] is not True or evidence["candidate"] != manifest or evidence["combined"]["status"] != "passed" or not evidence["retained_unchanged"] or not all(p["status"] == "passed" for p in evidence["strict_live_validation"]["products"].values()) or not all(x["ok"] for x in evidence["strict_live_validation"]["logos"]):
               raise ValueError("invalid independent scope proof")
-          print("Exact independent DE core bundle and retained-scope proof roundtrip passed; test-only.")
+          print("Exact independent country bundle and retained-scope proof roundtrip passed; test-only.")
           PY
       - name: Download exact GitHub artifacts and exercise the Pages verifier
-        if: needs.production-snapshot.outputs.scope != 'DE_CORE'
+        if: needs.production-snapshot.outputs.scope == 'legacy-global'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/stage_release.py --snapshot-run ${{ github.run_id }} --output build/pages --workspace build/downloaded
       - uses: actions/upload-artifact@v4
-        if: needs.production-snapshot.outputs.scope != 'DE_CORE'
+        if: needs.production-snapshot.outputs.scope == 'legacy-global'
         with:
           name: verified-pages-snapshot
           path: build/pages/
