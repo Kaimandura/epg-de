@@ -151,6 +151,17 @@ def variant(cid):
 Quality suffixes don't create a separate schedule identity. Regional station
 IDs (including US callsigns) are otherwise left intact.
 """
+    # The required DE-MASTER receiver IDs for SERIEN+ are deliberately
+    # distinct deliverables even when the HD and SD schedule is identical.
+    # Run 50595460726 (artifact 17354636176) proved that generic inference
+    # erased the required SD ID. Protect only these exact receiver IDs;
+    # all other quality-suffix duplicate rules remain unchanged.
+    required_receiver_variants = {
+        "serienplus.de@hd": "serienplus:hd",
+        "serienplus.de@sd": "serienplus:sd",
+    }
+    if cid.casefold() in required_receiver_variants:
+        return required_receiver_variants[cid.casefold()]
     suffix = cid.partition("@")[2].casefold()
     suffix = re.sub(r"(?:uhd|fhd|hd|sd|4k)$", "", suffix)
     suffix = {'dach':'de','germany':'de','german':'de','deutsch':'de'}.get(suffix,suffix)
