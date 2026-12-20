@@ -25,6 +25,7 @@ from audit_public_logo_decode import decode_image
 from verify_deployed_release import download
 
 CORE_WORKFLOW = "update-de-core.yml"
+CH_WORKFLOW = "update-ch-master.yml"
 OLD_WORKFLOWS = {"DE": "update-epg.yml", "USA": "update-usa-epg.yml"}
 
 def fetch_bundle(api, repository, run, region, workflow, dest, required_policy):
@@ -77,7 +78,7 @@ def check_core(paths, now):
     return {"products": details, "logos": logos}
 
 def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
-               check=check_core):
+               check=check_core, scope="DE_CORE"):
     if output.exists() or workspace.exists():
         raise ValueError("staging destinations must be new")
     owner, repo = repository.split("/")
@@ -88,16 +89,37 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
         raise ValueError("unrecognized previous release")
     workspace.mkdir(parents=True)
     (workspace/"previous-release.json").write_bytes(previous_bytes)
-    core_run = select_run(api.get(f"/actions/workflows/{CORE_WORKFLOW}/runs?branch=main&status=success&per_page=100")["workflow_runs"],
-                          repository, CORE_WORKFLOW)
-    manifests = {}
-    manifests["DE_CORE"] = fetch_bundle(api, repository, core_run, "DE_CORE", CORE_WORKFLOW,
-                                         workspace/"DE_CORE", policy_hash)
-    paths = {name: workspace/"DE_CORE"/name for name in RELEASE_SCOPES["DE_CORE"]
-             if name in manifests["DE_CORE"]["files"]}
-    current = dict(paths)
-    retained = {}
-    origins = {name: "DE_CORE" for name in current}
+    if scope not in {"DE_CORE", "CH"}:
+        raise ValueError(f"unknown deployment scope: {scope}")
+    manifests, paths, current, retained, origins = {}, {}, {}, {}, {}
+    scopes = {"DE_CORE": CORE_WORKFLOW, "CH": CH_WORKFLOW}
+    for region, workflow in scopes.items():
+        if region == scope:
+            run = select_run(api.get(f"/actions/workflows/{workflow}/runs?branch=main&status=success&per_page=100")["workflow_runs"],
+                             repository, workflow)
+            manifest = fetch_bundle(api, repository, run, region, workflow, workspace/region, policy_hash)
+        elif region in previous["producers"]:
+            old = previous["producers"][region]
+            run = api.get(f"/actions/runs/{int(old['run_id'])}")
+            manifest = fetch_bundle(api, repository, run, region, workflow, workspace/region, old["policy_sha256"])
+            if manifest != old:
+                raise ValueError(f"previous {region} manifest not identical to trusted artifact")
+        elif region == "DE_CORE":
+            raise ValueError("first CH deployment requires published, independently scoped DE_CORE")
+        else:
+            # CH may not yet be ready; it must not block first DE_CORE release.
+            continue
+        manifests[region] = manifest
+        for name in RELEASE_SCOPES[region]:
+            candidate = workspace/region/name
+            if region == scope:
+                current[name] = candidate
+            else:
+                if hashlib.sha256(fetch(base+name)).hexdigest() != sha256(candidate):
+                    raise ValueError(f"retained live bytes differ from trusted artifact: {name}")
+                retained[name] = sha256(candidate)
+            paths[name] = candidate
+            origins[name] = region
     for region, workflow in OLD_WORKFLOWS.items():
         old = previous["producers"][region]
         run = api.get(f"/actions/runs/{int(old['run_id'])}")
@@ -135,7 +157,7 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
     (output/"epg-urls.txt").write_text("".join(base+name+"\n" for name in sorted(paths)))
     (output/"release.json").write_text(json.dumps({
         "schema": 1, "producers": manifests, "audit": combined,
-        "scope": "DE_CORE", "product_origins": origins, "fresh_scope": sorted(current),
+        "scope": scope, "product_origins": origins, "fresh_scope": sorted(current),
         "retained_unchanged_not_validated_for_freshness": retained,
         "previous_release_sha256": hashlib.sha256(previous_bytes).hexdigest(),
         "core_live_validation": fresh,
@@ -146,9 +168,11 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
+    parser.add_argument("--scope", choices=["DE_CORE", "CH"], default="DE_CORE")
     args=parser.parse_args()
     repository=os.environ["GITHUB_REPOSITORY"]
-    stage_core(API(repository,os.environ["GH_TOKEN"]),repository,args.output,args.workspace,policy_digest(Path.cwd()))
+    stage_core(API(repository,os.environ["GH_TOKEN"]),repository,args.output,args.workspace,policy_digest(Path.cwd()),scope=args.scope)
 
 if __name__=="__main__":
     main()
+
