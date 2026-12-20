@@ -78,7 +78,7 @@ def extract_bundle(data, destination, region):
                 shutil.copyfileobj(source, target)
 
 
-def stage(api, repository, output, workspace, policy_hash, snapshot_run=None):
+def stage(api, repository, output, workspace, policy_hash, snapshot_run=None, public_fetch=None):
     if output.exists() or workspace.exists():
         raise ValueError("staging destinations must be new")
     manifests = {}
@@ -114,6 +114,29 @@ def stage(api, repository, output, workspace, policy_hash, snapshot_run=None):
         manifests[region] = {**manifest, "artifact_id": artifact["id"], "artifact_digest": digest}
         aliases.extend(json.loads((bundle / "audit.json").read_text(encoding="utf-8"))["aliases"])
         paths.update({filename: bundle / filename for filename in FILES[region] if filename in manifest['files']})
+    # Once CH is independently published, never retire it during a legacy DE/USA deployment.
+    # The existing CH producer provenance and exact public bytes must still be verifiable.
+    if snapshot_run is None and public_fetch is not None:
+        from stage_core_release import fetch_bundle, CH_WORKFLOW
+        owner, repo = repository.split("/")
+        base = f"https://{owner.lower()}.github.io/{repo}/"
+        previous_bytes = public_fetch(base+"release.json")
+        previous = json.loads(previous_bytes)
+        old = previous.get("producers", {}).get("CH")
+        if old is not None:
+            run = api.get(f"/actions/runs/{int(old['run_id'])}")
+            manifest = fetch_bundle(api, repository, run, "CH", CH_WORKFLOW, workspace/"CH", old["policy_sha256"])
+            if manifest != old:
+                raise ValueError("previous CH manifest differs from trusted artifact")
+            candidate = workspace/"CH"/"CH-MASTER.xml.gz"
+            if hashlib.sha256(public_fetch(base+"CH-MASTER.xml.gz")).hexdigest() != manifest["files"]["CH-MASTER.xml.gz"]["sha256"]:
+                raise ValueError("retained CH public bytes differ")
+            paths["CH-MASTER.xml.gz"] = candidate
+            manifests["CH"] = manifest
+            runs["CH"] = run
+            aliases.extend(json.loads((workspace/"CH"/"audit.json").read_text())["aliases"])
+        if public_fetch(base+"release.json") != previous_bytes:
+            raise ValueError("public release changed during legacy staging")
     result = audit(paths, aliases)
     if result["status"] != "passed":
         raise ValueError("combined Pages release audit failed: " + json.dumps(result)[:5000])
@@ -136,8 +159,10 @@ def main():
     parser.add_argument('--snapshot-run',type=int,help='Verification only: test artifacts are never selected by the Pages workflow')
     args = parser.parse_args()
     repository = os.environ["GITHUB_REPOSITORY"]
-    stage(API(repository, os.environ["GH_TOKEN"]), repository, args.output, args.workspace, policy_digest(Path.cwd()),args.snapshot_run)
+    from verify_deployed_release import download
+    stage(API(repository, os.environ["GH_TOKEN"]), repository, args.output, args.workspace, policy_digest(Path.cwd()),args.snapshot_run,public_fetch=download)
 
 
 if __name__ == "__main__":
     main()
+

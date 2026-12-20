@@ -1,4 +1,4 @@
-"""Release contract: USA logo debt is advisory, DE and security defects are not."""
+"""Historical USA logo debt documents failures without exempting release blockers."""
 import gzip
 import json
 import sys
@@ -13,7 +13,7 @@ from audit_logo_reachability import main as run_logo_audit
 
 
 class UsaLogoDebtReleaseTests(unittest.TestCase):
-    def test_usa_404_is_reported_but_de_404_and_unsafe_redirect_block(self):
+    def test_usa_404_blocks_even_when_within_historical_debt(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             directory = root / "epg"
@@ -37,25 +37,21 @@ class UsaLogoDebtReleaseTests(unittest.TestCase):
             report = root / "audit.json"
             argv = ["audit_logo_reachability.py", "--directory", str(directory),
                     "--report", str(report), "--usa-logo-debt", str(policy)]
-            def check(url):
+            def check(url, **kwargs):
                 return ({"url": url, "ok": False, "reason": "http_error", "http_status": 404}
                         if url.endswith("/usa.png")
                         else {"url": url, "ok": True, "http_status": 200, "content_type": "image/png"})
             with patch.object(sys, "argv", argv), patch("audit_logo_reachability.check_url", side_effect=check):
-                run_logo_audit()
-            result = json.loads(report.read_text())
-            self.assertEqual(result["status"], "passed")
-            self.assertEqual(len(result["deferred_usa"]["failed_urls"]), 1)
-            self.assertEqual(result["release_blockers"]["failed_urls"], [])
-
-            with patch.object(sys, "argv", argv), patch("audit_logo_reachability.check_url",
-                 side_effect=lambda url: {"url": url, "ok": False, "reason": "http_error", "http_status": 404}):
-                with self.assertRaises(SystemExit):
+                with self.assertRaises(SystemExit) as result:
                     run_logo_audit()
-            self.assertEqual(json.loads(report.read_text())["status"], "failed")
+            self.assertEqual(result.exception.code, 1)
+            result = json.loads(report.read_text())
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(len(result["documented_usa_logo_debt"]["failed_urls"]), 1)
+            self.assertEqual(len(result["release_blockers"]["failed_urls"]), 1)
 
             with patch.object(sys, "argv", argv), patch("audit_logo_reachability.check_url",
-                 side_effect=lambda url: {"url": url, "ok": False, "reason": "unsafe_redirect"}):
+                 side_effect=lambda url, **kwargs: {"url": url, "ok": False, "reason": "unsafe_redirect"}):
                 with self.assertRaises(SystemExit):
                     run_logo_audit()
             self.assertEqual(json.loads(report.read_text())["status"], "failed")

@@ -17,8 +17,15 @@ from collections import defaultdict, deque
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from epg_schedule_quality import (
+    assess_schedule,
+    requirements_for_channel,
+    source_identity_matches,
+)
 
 
 @dataclass(frozen=True)
@@ -163,6 +170,26 @@ def run_batch(
         programmes=programmes,
         log_tail=log_tail,
     )
+
+
+def deduplicate_identical_programmes(programmes: list[ET.Element]) -> tuple[list[ET.Element], int]:
+    """Remove only complete, metadata-identical records, never conflicting slots.
+
+    The root record's tail is XML indentation, not programme metadata.
+    Attribute order is immaterial; all child content and metadata are retained.
+    """
+    def fingerprint(node: ET.Element, include_tail: bool = True) -> tuple:
+        return (node.tag, tuple(sorted(node.attrib.items())), node.text,
+                node.tail if include_tail else None,
+                tuple(fingerprint(child) for child in node))
+    unique = []
+    seen = set()
+    for programme in programmes:
+        key = fingerprint(programme, include_tail=False)
+        if key not in seen:
+            seen.add(key)
+            unique.append(programme)
+    return unique, len(programmes) - len(unique)
 
 
 def programme_signature(programme: ET.Element) -> tuple[str, str, str, str]:
@@ -338,11 +365,15 @@ def main() -> int:
     started = time.monotonic()
     deadline = started + args.overall_timeout_seconds
     overall_timed_out = False
+    max_rounds = max(
+        args.rounds,
+        max((len(candidates) for candidates in candidate_data.values()), default=0),
+    )
 
     with tempfile.TemporaryDirectory(prefix="epg-de-") as tmp:
         tmp_path = Path(tmp)
 
-        for round_number in range(1, args.rounds + 1):
+        for round_number in range(1, max_rounds + 1):
             if time.monotonic() >= deadline:
                 overall_timed_out = True
                 break
@@ -442,18 +473,53 @@ def main() -> int:
                             print(result.log_tail)
 
                         for xmltv_id, candidate in task.selections.items():
-                            programmes = result.programmes.get(xmltv_id, [])
+                            programmes, identical_duplicates = deduplicate_identical_programmes(
+                                result.programmes.get(xmltv_id, [])
+                            )
+                            min_future_hours, max_gap = requirements_for_channel(xmltv_id)
+                            assessment = assess_schedule(
+                                programmes,
+                                datetime.now(timezone.utc),
+                                min_future_hours,
+                                max_gap,
+                                minimum_contiguous_hours=min(4, min_future_hours),
+                            )
+                            source_channel = result.channels.get(xmltv_id)
+                            identity_valid = source_identity_matches(
+                                xmltv_id, candidate, task.site, source_channel
+                            )
+                            accepted = (
+                                batch_status == "OK"
+                                and identity_valid
+                                and len(programmes) >= args.min_programmes
+                                and assessment.adequate
+                            )
                             attempts[xmltv_id].append(
-                                f"{task.site}:{batch_status}:{len(programmes)}"
+                                f"{task.site}:{batch_status}:{len(programmes)}:"
+                                f"{'IDENTITY_OK' if identity_valid else 'IDENTITY_MISMATCH'}:"
+                                f"{'SCHEDULE_OK' if assessment.adequate else 'SCHEDULE_INSUFFICIENT'}:"
+                                f"identical_duplicates_removed={identical_duplicates}:"
+                                f"contiguous_until={assessment.contiguous_until.isoformat()}:"
+                                f"invalid={assessment.invalid_count}:"
+                                f"duplicates={assessment.duplicate_count}:"
+                                f"overlaps={assessment.overlap_count}:"
+                                f"gaps={assessment.gap_count}"
                             )
                             previous = best_programmes.get(xmltv_id, [])
-                            if len(programmes) > len(previous):
+                            previous_assessment = assess_schedule(
+                                previous,
+                                datetime.now(timezone.utc),
+                                min_future_hours,
+                                max_gap,
+                                minimum_contiguous_hours=min(4, min_future_hours),
+                            )
+                            if (batch_status == "OK" and identity_valid and assessment.valid
+                                    and (not previous or assessment.rank > previous_assessment.rank)):
                                 best_programmes[xmltv_id] = programmes
-                                if xmltv_id in result.channels:
-                                    best_channels[xmltv_id] = result.channels[xmltv_id]
+                                best_channels[xmltv_id] = result.channels[xmltv_id]
                                 best_source[xmltv_id] = candidate
 
-                            if len(best_programmes.get(xmltv_id, [])) >= args.min_programmes:
+                            if accepted:
                                 resolved_this_round.add(xmltv_id)
                             else:
                                 next_index[xmltv_id] += 1

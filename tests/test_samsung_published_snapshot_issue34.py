@@ -26,7 +26,13 @@ class SamsungPublishedSnapshotTest(unittest.TestCase):
             encoding="utf-8")
         self.assertIn('cron: "17 */3 * * *"', workflow)
         self.assertIn("--min-future-hours 4", workflow)
-        self.assertIn("--required-contiguous-hours Silverline.de=24", workflow)
+        validator = (ROOT / "scripts" / "validate_de_master.sh").read_text(encoding="utf-8")
+        self.assertIn("bash scripts/validate_de_master.sh final", workflow)
+        self.assertIn("--required-contiguous-hours Silverline.de=24", validator)
+        core = (ROOT / ".github" / "workflows" / "update-de-core.yml").read_text(encoding="utf-8")
+        self.assertIn("bash scripts/validate_de_master.sh final", core)
+        self.assertIn("--min-future-hours 4", core)
+        self.assertIn("scripts/audit_programme_freshness.py --region DE_CORE", core)
 
     def test_samsung_snapshot_matches_reconciled_release(self):
         with COVERAGE.open(encoding="utf-8-sig", newline="") as handle:
@@ -81,3 +87,4 @@ class SamsungPublishedSnapshotTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

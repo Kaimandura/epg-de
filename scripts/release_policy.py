@@ -18,19 +18,126 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from country_scope import is_swiss_id
 
 FILES = {
+    "CH": {"CH-MASTER.xml.gz": "ch.xml.gz"},
     "DE": {"DE-MASTER.xml.gz": "de.xml.gz", "DE-MAGENTA.xml.gz": "magenta.xml.gz",
            "DE-SAMSUNG.xml.gz": "samsung.xml.gz", "DE-PLUTO.xml.gz": "pluto.xml.gz",
            "DE-AMAZON.xml.gz": "amazon.xml.gz"},
     "USA": {"USA-MASTER.xml.gz": "usa.xml.gz", "USA-LOCAL.xml.gz": "usa-local.xml.gz",
             "USA-FAST.xml.gz": "usa-fast.xml.gz", "USA-SPORTS.xml.gz": "usa-sports.xml.gz"},
 }
+# Separate scope only: full DE continues requiring Pluto.
+RELEASE_SCOPES = {**FILES, "DE_CORE": {
+    name: stem for name, stem in FILES["DE"].items()
+    if name not in {"DE-PLUTO.xml.gz", "DE-AMAZON.xml.gz"}
+}}
+
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
+
+# Explicit user-approved DE-MASTER scope:
+# 9 IDs from run 50606782237 (artifact 17359232359), plus MinecrafTV US
+# and MovieSphere FR from run 50619316034 (artifact 17363534625).
+# Plus five exact non-DE regional IDs from run 50636132969
+# (artifact 17371282115); Eurosport 2 Germany is repaired, not excluded.
+# This is not a dynamic exclusion of failing channels. Other regional
+# IDs and products remain independent.
+DETACHED_MASTER_IDS = frozenset({
+    "CartoonNetworkCEE.uk@Romania",
+    "Eurosport1.fr@Romania",
+    "Eurosport2.fr@Romania",
+    "GloryKickboxing.us@UK",
+    "INPLUS.nl@SD",
+    "MinecrafTV.us@US",
+    "MovieSphere.us@AU",
+    "MovieSphere.us@ES",
+    "MovieSphere.us@FR",
+    "RedBullTV.at@US",
+    "RiffTrax.us@US",
+    "ArcadiaTV.li@SD",
+    "ThePetCollective.us@US",
+    "Trailers.es@FR",
+    "UHD1.lu@SD",
+    "XITEHits.nl@UK",
+})
+
+# These are explicit, reviewed *programme* identities, not name-only aliases.
+# The separate Samsung product keeps the historical regional IDs; only the
+# DE-MASTER projection is canonicalized. All projections must have identical
+# programme records. See the regression tests for the CI evidence.
+MASTER_PROJECTIONS = (
+    {
+        "region": "DE",
+        "ids": ["DeluxeDance.de@SD", "SamsungTVPlus.at.AT23000017K",
+                "SamsungTVPlus.ch.CH2300001O9"],
+        "master_id": "DeluxeDance.de@SD",
+        "provider_file": "DE-SAMSUNG.xml.gz",
+        "expected_name": "deluxe dance by kontor",
+        "evidence": "GitHub run 50528847919, artifact 17326812932; "
+                    "both Samsung IDs match timed programme titles of the "
+                    "native Deluxe Dance by Kontor feed (33 native, three "
+                    "Samsung programmes); historical both-provider IDs "
+                    "confirmed in run 49540286413, artifact 16880763275",
+    },
+)
+
+
+def master_projection(group, aliases):
+    """Return one exact, explicitly approved projection or None.
+
+    Any additional inferred member is a conflict, not permission to fold it
+    into the reviewed identity. Never conflate other regional feeds.
+    """
+    if any(not c.file.startswith("DE-") for c in group):
+        return None
+    group_ids = {c.id for c in group}
+    matches = [a for a in aliases if "master_id" in a
+               and group_ids.intersection(a["ids"])]
+    if not matches:
+        return None
+    if len(matches) != 1 or not group_ids <= set(matches[0]["ids"]):
+        raise ValueError(f"unapproved member of master projection: {sorted(group_ids)}")
+    alias = matches[0]
+    for c in group:
+        if c.file not in {"DE-MASTER.xml.gz", alias["provider_file"]}:
+            raise ValueError(f"wrong provider for projected identity: {c.file}/{c.id}")
+        if c.id == alias["master_id"] and c.file != "DE-MASTER.xml.gz":
+            raise ValueError(f"native master identity in wrong file: {c.file}/{c.id}")
+        if alias["expected_name"] not in c.names:
+            raise ValueError(f"source name changed for master projection: {c.file}/{c.id}")
+    return alias
+
+
+def verify_projection_source_schedules(group):
+    """Fail closed if approved source aliases disagree in overlapping slots.
+
+    Exact timed titles established the historical identity. A short source
+    window may have only one matching record (or no overlap at all), but it
+    must never contradict another source in a shared time interval.
+    """
+    for pos, left in enumerate(group):
+        for right in group[pos + 1:]:
+            lslots = sorted(left.slots)
+            rslots = sorted(right.slots)
+            i = j = 0
+            while i < len(lslots) and j < len(rslots):
+                ls, le, lt = lslots[i]
+                rs, re_, rt = rslots[j]
+                if not le or not re_:
+                    raise ValueError(f"missing stop for projection: {left.id}/{right.id}")
+                if ls < re_ and rs < le and (ls, le, lt) != (rs, re_, rt):
+                    raise ValueError(f"conflicting source schedule for master projection: "
+                                     f"{left.id}/{right.id} at {max(ls, rs)}")
+                if le <= re_:
+                    i += 1
+                else:
+                    j += 1
+
 
 
 def validate_file_set(names, region, extra=()):
-    allowed = set(FILES[region]) | set(extra)
+    allowed = set(RELEASE_SCOPES[region]) | set(extra)
     required = allowed - OPTIONAL_FILES
     if not required <= set(names) <= allowed:
         raise ValueError(f'{region}: missing or unexpected release files: {sorted(set(names) ^ required)}')
@@ -59,6 +166,7 @@ def configured_aliases(root=None, mapping=None):
     definitions = json.loads((root / "config/amazon-prime-de.json").read_text(encoding="utf-8"))
     aliases = [{"region": "DE", "ids": ["AmazonPrime.de." + c["key"], *c.get("source_ids", [])]}
                for c in definitions["channels"] if c.get("source_ids")]
+    aliases.extend(MASTER_PROJECTIONS)
     if mapping:
         with Path(mapping).open(encoding="utf-8-sig", newline="") as stream:
             aliases.extend({"region": "USA", "ids": list(dict.fromkeys([r["xmltv_id"], r["source_id"], r.get('canonical_xmltv_id') or r['xmltv_id']]))} for r in csv.DictReader(stream))
@@ -71,6 +179,17 @@ def variant(cid):
 Quality suffixes don't create a separate schedule identity. Regional station
 IDs (including US callsigns) are otherwise left intact.
 """
+    # The required DE-MASTER receiver IDs for SERIEN+ are deliberately
+    # distinct deliverables even when the HD and SD schedule is identical.
+    # Run 50595460726 (artifact 17354636176) proved that generic inference
+    # erased the required SD ID. Protect only these exact receiver IDs;
+    # all other quality-suffix duplicate rules remain unchanged.
+    required_receiver_variants = {
+        "serienplus.de@hd": "serienplus:hd",
+        "serienplus.de@sd": "serienplus:sd",
+    }
+    if cid.casefold() in required_receiver_variants:
+        return required_receiver_variants[cid.casefold()]
     suffix = cid.partition("@")[2].casefold()
     suffix = re.sub(r"(?:uhd|fhd|hd|sd|4k)$", "", suffix)
     suffix = {'dach':'de','germany':'de','german':'de','deutsch':'de'}.get(suffix,suffix)
@@ -205,6 +324,9 @@ def identity_groups(channels, aliases=()):
                 lv, rv = variant(left.id), variant(right.id)
                 if lv and rv and lv != rv:
                     continue
+                # Explicit country feeds are not inferred interchangeable.
+                if is_swiss_id(left.id) != is_swiss_id(right.id):
+                    continue
                 shared = len(left.slots & right.slots)
                 minimum = min(len(left.slots), len(right.slots))
                 # Titles and UTC instants both have to agree. Timing alone is unsafe.
@@ -230,6 +352,14 @@ def audit(paths, aliases=None, require_active=True):
             rows, issues, counts = inspect(Path(path), label, require_active)
             channels.extend(rows)
             errors.extend(issues)
+            if label == "DE-MASTER.xml.gz":
+                present = sorted(c.id for c in rows if c.id in DETACHED_MASTER_IDS or is_swiss_id(c.id))
+                if present:
+                    errors.append(f"{label}: detached channel IDs present: {present}")
+            if label == "CH-MASTER.xml.gz":
+                foreign = sorted(c.id for c in rows if not is_swiss_id(c.id))
+                if foreign:
+                    errors.append(f"{label}: foreign channel IDs present: {foreign}")
             summaries[label] = counts
         except (OSError, ValueError, ET.ParseError) as exc:
             errors.append(f"{label}: {exc}")
@@ -241,7 +371,30 @@ def audit(paths, aliases=None, require_active=True):
         # USA-MASTER is the existing national category, not a union of all USA.
         if files[0].startswith("USA-"):
             owners = files
-        if len(group) > 2 or len(owners) > 1 or len(files) != len(set(files)):
+        try:
+            projection = master_projection(group, aliases)
+        except ValueError as exc:
+            projection = None
+            errors.append(str(exc))
+        if projection:
+            # One canonical Master entry, plus only the existing exact
+            # regional Samsung aliases in the standalone provider product.
+            # No extra Master entry is accepted, even with identical data.
+            placements = [(c.file, c.id) for c in group]
+            expected = {
+                ("DE-MASTER.xml.gz", projection["master_id"]),
+                *((projection["provider_file"], cid)
+                  for cid in projection["ids"] if cid != projection["master_id"]),
+            }
+            if (not set(placements) <= expected
+                    or len(placements) != len(set(placements))
+                    or ("DE-MASTER.xml.gz", projection["master_id"]) not in placements):
+                violations.append({"reason": "invalid master projection",
+                                   "occurrences": [{"file": c.file, "id": c.id,
+                                                    "programmes": c.count} for c in group]})
+            elif any(c.records != group[0].records for c in group[1:]):
+                errors.append(f"owner/MASTER schedule mismatch in projected identity: {placements}")
+        elif len(group) > 2 or len(owners) > 1 or len(files) != len(set(files)):
             violations.append({"reason": "identity outside one owner plus optional master",
                                "occurrences": [{"file": c.file, "id": c.id, "programmes": c.count} for c in group]})
         elif len(group) == 2 and group[0].records != group[1].records:
@@ -250,8 +403,11 @@ def audit(paths, aliases=None, require_active=True):
             prefixes = {"SamsungTVPlus.": "DE-SAMSUNG.xml.gz", "PlutoTV.": "DE-PLUTO.xml.gz",
                         "AmazonPrime.": "DE-AMAZON.xml.gz", "MagentaTV.": "DE-MAGENTA.xml.gz"}
             for prefix, owner in prefixes.items():
-                if c.id.startswith(prefix) and c.file not in (owner, "DE-MASTER.xml.gz"):
+                if (c.id.startswith(prefix) and c.file not in (owner, "DE-MASTER.xml.gz")
+                        and not (c.file == "CH-MASTER.xml.gz" and is_swiss_id(c.id))):
                     errors.append(f"{c.file}: {c.id}: wrong provider (expected {owner})")
     return {"status": "failed" if errors or violations else "passed", "errors": errors,
             "identity_violations": violations, "identity_evidence": evidence, "outputs": summaries,
             "aliases": list(aliases)}
+
+

@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
+from country_scope import is_swiss_id
 
 GERMAN_LANG_CODES = {"de", "deu", "ger"}
 
@@ -159,6 +160,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Collect German and Germany-available EPG channel candidates."
     )
+    parser.add_argument("--country", choices=["DE", "CH"], default="DE")
     parser.add_argument("--epg-root", required=True, type=Path)
     parser.add_argument("--feeds-csv", required=True, type=Path)
     parser.add_argument("--playlist", type=Path)
@@ -208,7 +210,7 @@ def main() -> int:
                 name_index[normalize_channel_name(name)].add(xmltv_id)
 
             if not xmltv_id:
-                if language_is_german(attrs.get("lang", "")) and site and site_id:
+                if (args.country == "CH" or language_is_german(attrs.get("lang", ""))) and site and site_id:
                     empty_german_entries.append(entry)
                 continue
 
@@ -220,6 +222,10 @@ def main() -> int:
                 reasons.append("broadcast_area=DE")
             if xmltv_id in germany_playlist_ids or base_id in germany_playlist_ids:
                 reasons.append("iptv-country=DE")
+            if args.country == "CH":
+                if not is_swiss_id(xmltv_id):
+                    continue
+                reasons.append("country=CH")
             if not reasons:
                 continue
 
@@ -253,6 +259,8 @@ def main() -> int:
         matches = sorted(name_index.get(normalize_channel_name(name), set()))
         if len(matches) == 1:
             xmltv_id = matches[0]
+            if args.country == "CH" and not is_swiss_id(xmltv_id):
+                continue
             mapped_attrs = dict(attrs)
             mapped_attrs["xmltv_id"] = xmltv_id
             grouped[xmltv_id].append(
@@ -283,6 +291,8 @@ def main() -> int:
     missing_overrides: list[str] = []
     for override in overrides:
         key = (override["site"], override["site_id"])
+        if args.country == "CH" and not is_swiss_id(override["xmltv_id"]):
+            continue
         upstream = upstream_entries.get(key)
         if upstream is None:
             missing_overrides.append(
@@ -388,3 +398,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

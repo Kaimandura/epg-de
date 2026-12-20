@@ -28,7 +28,7 @@ Die externen `USA-SOURCE-*`-Feeds sind keine Produkt-Ausgaben und werden nicht m
 
 Die bisherigen `raw.githubusercontent.com`-Adressen bleiben kompatibel. Die Deutschland-Plattform-Dateien sind Teilmengen der Hauptquelle und starten **keine zusÃ¤tzlichen Grabber-LÃ¤ufe**.
 
-Der USA-Build gleicht aktive Programme zusÃ¤tzlich mit der aktuellen USA-Playlist von iptv-org ab. Eindeutige Treffer werden auch unter der exakten, feed-qualifizierten `tvg-id` verÃ¶ffentlicht; unsichere Zuordnungen bleiben im Unmapped-Report statt automatisch falsch verknÃ¼pft zu werden.
+Der USA-Build gleicht aktive Programme zusÃ¤tzlich mit der aktuellen USA-Playlist von iptv-org ab. Eindeutige Treffer werden auch unter der exakten, feed-qualifizierten `tvg-id` verÃ¶ffentlicht; unsichere Zuordnungen bleiben im Unmapped-Report statt automatisch falsch verknÃ¼pft zu werden. Die konfigurierten USA-EPG-Quellen werden vor der Auswahl auf gültige Sender-/Programmreferenzen und mindestens 24 Stunden aktuelle Abdeckung mit höchstens sechsstündigen Lücken geprüft; unzureichende Quellen werden vor dem nächsten konfigurierten Kandidaten verworfen.
 
 ## Auswahl
 
@@ -57,6 +57,9 @@ zentral: Magenta für lineare Sender, Pluto für Pluto-Originalsender, ansonsten
 der ursprüngliche Provider. Ein realer Sender steht nur beim zuständigen Provider
 und optional im DE-MASTER. Amazon entfällt, solange keine eigenständigen Sender
 übrig bleiben. Regionale, sprachliche und zeitversetzte Feeds bleiben getrennt.
+Eigenständige Samsung-Sender werden zusätzlich mit unveränderter Sender-ID und
+demselben vollständigen Programm in DE-MASTER aufgenommen. Widersprüchliche
+MASTER- und Samsung-Programme derselben ID stoppen die Reconciliation.
 Die verbindlichen Ausgaben stehen in `release.json` und `epg-urls.txt` auf Pages.
 
 ## Quellen und Dubletten

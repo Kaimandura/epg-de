@@ -1,0 +1,78 @@
+name: Deploy independent Germany core EPG
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        options: [DE_CORE, CH]
+        default: DE_CORE
+  workflow_run:
+    workflows: [Update Germany core EPG, Update Switzerland master EPG]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: epg-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install image decoder
+        run: python -m pip install Pillow
+      - name: Stage only selected fresh scope and retain all other public bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCER: ${{ github.event.workflow_run.name }}
+          MANUAL_SCOPE: ${{ inputs.scope }}
+        run: |
+          scope=DE_CORE
+          if [[ "$PRODUCER" == "Update Switzerland master EPG" || "$MANUAL_SCOPE" == CH ]]; then scope=CH; fi
+          python scripts/stage_core_release.py --scope "$scope" --output build/pages --workspace build/producer-artifacts
+      - name: Recheck old public release before upload
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          from pathlib import Path
+          import os
+          from verify_deployed_release import download
+          owner, repo = os.environ["GITHUB_REPOSITORY"].split("/")
+          if download(f"https://{owner.lower()}.github.io/{repo}/release.json") != Path("build/producer-artifacts/previous-release.json").read_bytes():
+              raise SystemExit("public release changed; refusing stale scoped deploy")
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/pages
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Verify all public bytes and unchanged previous products
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: python scripts/verify_deployed_release.py --source build/pages --url "$PAGE_URL" --report build/public-verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-public-verification-${{ github.run_id }}
+          path: build/public-verification.json
+          if-no-files-found: error
+          retention-days: 90
+
