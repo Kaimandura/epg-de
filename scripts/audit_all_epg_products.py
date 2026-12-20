@@ -15,13 +15,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 PRODUCTS = {
+    "ch": "CH-MASTER",
     "de": "DE-MASTER", "magenta": "DE-MAGENTA",
     "samsung": "DE-SAMSUNG", "pluto": "DE-PLUTO",
     "amazon": "DE-AMAZON", "usa": "USA-MASTER",
     "usa-local": "USA-LOCAL", "usa-fast": "USA-FAST",
     "usa-sports": "USA-SPORTS",
 }
-OPTIONAL = {"amazon"}
+OPTIONAL = {"amazon", "ch"}
 USA_PRODUCTS = {"USA-MASTER", "USA-LOCAL", "USA-FAST", "USA-SPORTS"}
 
 
@@ -169,3 +170,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
