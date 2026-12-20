@@ -1,4 +1,4 @@
-"""Tests for the nine-product read-only EPG quality inventory."""
+"""Tests for the ten-product read-only EPG quality inventory."""
 import gzip
 import json
 import tempfile
@@ -36,8 +36,10 @@ def with_required_de_sky(xml):
 
 class AllEpgAuditTests(unittest.TestCase):
     def test_all_products_are_in_inventory(self):
-        self.assertEqual(len(PRODUCTS), 9)
-        self.assertEqual(len(set(PRODUCTS.values())), 9)
+        self.assertEqual(set(PRODUCTS.values()), {"CH-MASTER", "DE-MASTER", "DE-MAGENTA",
+                         "DE-SAMSUNG", "DE-PLUTO", "DE-AMAZON", "USA-MASTER",
+                         "USA-LOCAL", "USA-FAST", "USA-SPORTS"})
+        self.assertEqual(len(PRODUCTS), 10)
 
     def test_exact_pages_filenames_are_supported(self):
         xml = b'''<tv><channel id="station"><display-name>Station</display-name><icon src="https://example.org/station.png"/></channel><programme channel="station" start="20261101100000 +0000" stop="20261101110000 +0000"><title>Programme</title></programme></tv>'''
@@ -49,7 +51,12 @@ class AllEpgAuditTests(unittest.TestCase):
                     stream.write(with_required_de_sky(xml) if label == "DE-MASTER" else xml)
             result = audit(Path(tmp), "pages")
             self.assertEqual(result["status"], "passed")
-            self.assertEqual(len(result["products"]), 9)
+            self.assertEqual(set(result["products"]), set(PRODUCTS.values()))
+            self.assertEqual(result["products"]["CH-MASTER"]["status"], "ok")
+            (Path(tmp) / "CH-MASTER.xml.gz").unlink()
+            absent = audit(Path(tmp), "pages")
+            self.assertEqual(absent["status"], "passed")
+            self.assertEqual(absent["products"]["CH-MASTER"]["status"], "optional_absent")
 
     def test_usa_logo_debt_policy_documents_but_never_exempts_missing_logos(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -95,6 +102,7 @@ class AllEpgAuditTests(unittest.TestCase):
             self.assertEqual(result["status"], "failed")
             self.assertEqual(result["products"]["DE-MASTER"]["status"], "missing")
             self.assertEqual(result["products"]["DE-AMAZON"]["status"], "optional_absent")
+            self.assertEqual(result["products"]["CH-MASTER"]["status"], "optional_absent")
 
     def test_detects_wrong_logo_and_orphan_programme(self):
         xml = b'''<tv><channel id="one"><display-name>One</display-name><icon src="http://invalid.test/logo.png"/></channel><programme channel="missing" start="20261101100000 +0000" stop="20261101110000 +0000"><title>Title</title></programme></tv>'''
@@ -131,3 +139,4 @@ class AllEpgAuditTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
