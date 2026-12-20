@@ -34,17 +34,21 @@ RELEASE_SCOPES = {**FILES, "DE_CORE": {
 
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 
-# Explicit user-approved DE-MASTER scope, based on the verified freshness
-# report of run 50606782237 (artifact 17359232359). This is not a dynamic
-# exclusion of failing channels. Other regional IDs and products remain.
+# Explicit user-approved DE-MASTER scope:
+# 9 IDs from run 50606782237 (artifact 17359232359), plus MinecrafTV US
+# and MovieSphere FR from run 50619316034 (artifact 17363534625).
+# This is not a dynamic exclusion of failing channels. Other regional
+# IDs and products remain independent.
 DETACHED_MASTER_IDS = frozenset({
     "CartoonNetworkCEE.uk@Romania",
     "Eurosport1.fr@Romania",
     "Eurosport2.fr@Romania",
     "GloryKickboxing.us@UK",
     "INPLUS.nl@SD",
+    "MinecrafTV.us@US",
     "MovieSphere.us@AU",
     "MovieSphere.us@ES",
+    "MovieSphere.us@FR",
     "RedBullTV.at@US",
     "RiffTrax.us@US",
 })
