@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from country_scope import is_swiss_id
+
 
 def load_remaps(path: Path) -> list[dict[str, str]]:
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -70,6 +72,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Apply authoritative source-specific XMLTV ID remaps to collected candidates."
     )
+    parser.add_argument("--country", choices=["DE", "CH"], default="DE")
     parser.add_argument("--candidates", required=True, type=Path)
     parser.add_argument("--remap-file", required=True, type=Path)
     parser.add_argument("--channels", required=True, type=Path)
@@ -81,6 +84,12 @@ def main() -> int:
         raise ValueError("candidates file: 'channels' must be an object")
 
     remaps = load_remaps(args.remap_file)
+    # Country-local collection cannot contain unrelated German remap sources.
+    # A CH-involving remap is still mandatory, including cross-border remaps;
+    # only wholly foreign rules are skipped. The default DE behavior is unchanged.
+    if args.country == "CH":
+        remaps = [r for r in remaps if is_swiss_id(r["from_xmltv_id"])
+                  or is_swiss_id(r["to_xmltv_id"])]
     applied = 0
 
     for remap in remaps:
@@ -160,3 +169,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
