@@ -8,7 +8,6 @@ import hashlib
 import json
 import re
 import shutil
-import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -19,9 +18,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, BinaryIO, Callable
-
-from epg_schedule_quality import assess_schedule
+from typing import Any, BinaryIO
 
 
 @dataclass(frozen=True)
@@ -429,97 +426,12 @@ def open_xml_stream(path: Path) -> BinaryIO:
     return path.open("rb")
 
 
-def validate_usa_source_schedule(
-    source: Path,
-    min_future_hours: int = 24,
-    max_gap_hours: int = 6,
-    max_future_days: int = 7,
-    now: datetime | None = None,
-    channel_categories: dict[str, str] | None = None,
-    future_days: dict[str, int] | None = None,
-) -> None:
-    now = now or datetime.now(timezone.utc)
-    if now.tzinfo is None:
-        raise ValueError("now must be timezone-aware")
-    source_window_end = now + timedelta(days=max_future_days)
-    channel_ids: set[str] = set()
-    schedules: dict[str, list[ET.Element]] = defaultdict(list)
-    try:
-        with open_xml_stream(source) as handle:
-            iterator = ET.iterparse(handle, events=("start", "end"))
-            _event, root = next(iterator)
-            if root.tag.rsplit("}", 1)[-1] != "tv":
-                raise RuntimeError("source root element is not <tv>")
-            for event, element in iterator:
-                if event != "end":
-                    continue
-                tag = element.tag.rsplit("}", 1)[-1]
-                if tag == "channel":
-                    channel_id = (element.get("id") or "").strip()
-                    if not channel_id or channel_id in channel_ids:
-                        raise RuntimeError(f"source has empty or duplicate channel ID: {channel_id!r}")
-                    channel_ids.add(channel_id)
-                    root.clear()
-                    continue
-                if tag != "programme":
-                    continue
-                channel_id = (element.get("channel") or "").strip()
-                if channel_id not in channel_ids:
-                    raise RuntimeError(f"source programme references unknown channel: {channel_id!r}")
-                start = parse_xmltv_datetime(element.get("start", ""))
-                stop_raw = (element.get("stop") or "").strip()
-                stop = parse_xmltv_datetime(stop_raw) if stop_raw else None
-                if start is None or (stop_raw and (stop is None or stop <= start)):
-                    raise RuntimeError(f"source has invalid programme interval for {channel_id}")
-                if not (element.findtext("title") or "").strip():
-                    raise RuntimeError(f"source has untitled programme for {channel_id}")
-                category = (channel_categories or {}).get(channel_id)
-                if channel_categories is not None and category is None:
-                    root.clear()
-                    continue
-                category_window_end = now + timedelta(
-                    days=(future_days or {}).get(category, max_future_days)
-                )
-                if (
-                    stop is not None
-                    and stop > now
-                    and start < min(source_window_end, category_window_end)
-                ):
-                    schedules[channel_id].append(deepcopy(element))
-                root.clear()
-    except (OSError, ET.ParseError) as exc:
-        raise RuntimeError(f"source is not a valid XMLTV document: {exc}") from exc
-
-    active = {channel_id for channel_id, rows in schedules.items() if rows}
-    if not active:
-        raise RuntimeError("source has no current programmes")
-    inadequate = []
-    for channel_id in sorted(active):
-        assessment = assess_schedule(
-            schedules[channel_id],
-            now,
-            min_future_hours,
-            timedelta(hours=max_gap_hours),
-        )
-        if not assessment.adequate:
-            inadequate.append(
-                f"{channel_id}(coverage={assessment.covered_until.isoformat()},"
-                f"gaps={assessment.gap_count},overlaps={assessment.overlap_count},"
-                f"duplicates={assessment.duplicate_count},invalid={assessment.invalid_count})"
-            )
-    if inadequate:
-        raise RuntimeError(
-            "source failed current schedule coverage: " + "; ".join(inadequate[:20])
-        )
-
-
 def download_source(
     urls: list[str],
     destination: Path,
     timeout: int,
     retries: int,
     max_bytes: int,
-    validator: Callable[[Path], None] | None = None,
 ) -> tuple[str, int]:
     last_error: Exception | None = None
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -527,52 +439,32 @@ def download_source(
         if not url.lower().startswith("https://"):
             continue
         for attempt in range(1, retries + 1):
-            candidate: Path | None = None
             try:
                 request = urllib.request.Request(
                     url,
                     headers={"User-Agent": "Kaimandura-epg-de/USA-builder"},
                 )
                 total = 0
-                # Preserve the last complete source until its replacement has
-                # been fully downloaded and validated.
-                with tempfile.NamedTemporaryFile(
-                    mode="wb", dir=destination.parent,
-                    prefix=f".{destination.name}.", suffix=".part", delete=False,
-                ) as out:
-                    candidate = Path(out.name)
-                    with urllib.request.urlopen(request, timeout=timeout) as response:
-                        length = response.headers.get("Content-Length")
-                        if length and int(length) > max_bytes:
-                            raise RuntimeError(f"source too large: {length} > {max_bytes}")
-                        while True:
-                            chunk = response.read(1024 * 1024)
-                            if not chunk:
-                                break
-                            total += len(chunk)
-                            if total > max_bytes:
-                                raise RuntimeError(f"source exceeds {max_bytes} bytes")
-                            out.write(chunk)
+                with urllib.request.urlopen(request, timeout=timeout) as response, destination.open("wb") as out:
+                    length = response.headers.get("Content-Length")
+                    if length and int(length) > max_bytes:
+                        raise RuntimeError(f"source too large: {length} > {max_bytes}")
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > max_bytes:
+                            raise RuntimeError(f"source exceeds {max_bytes} bytes")
+                        out.write(chunk)
                 if total == 0:
                     raise RuntimeError("source downloaded zero bytes")
-                if validator is not None:
-                    validator(candidate)
-                # Same-directory atomic replacement after complete validation.
-                candidate.replace(destination)
                 return url, total
-            except (
-                OSError,  # includes HTTPError, URLError and timeouts
-                EOFError,  # truncated gzip payloads
-                ET.ParseError,
-                RuntimeError,
-                ValueError,
-            ) as exc:
+            except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, RuntimeError) as exc:
                 last_error = exc
+                destination.unlink(missing_ok=True)
                 if attempt < retries:
                     time.sleep(min(8, attempt * 2))
-            finally:
-                if candidate is not None:
-                    candidate.unlink(missing_ok=True)
     raise RuntimeError(f"all USA EPG sources failed: {last_error}")
 
 
@@ -1157,32 +1049,12 @@ def main() -> int:
 
     args.work_dir.mkdir(parents=True, exist_ok=True)
     source_path = args.work_dir / "usa-source.xml.gz"
-    def validate_source(path: Path) -> None:
-        _candidate_channels, candidate_categories = collect_channels(
-            path,
-            metadata,
-            logos,
-            fast_ids,
-            sports_patterns,
-            fast_patterns,
-            national_patterns,
-        )
-        validate_usa_source_schedule(
-            path,
-            min_future_hours=int(config.get("min_future_hours", 24)),
-            max_gap_hours=int(config.get("max_schedule_gap_hours", 6)),
-            max_future_days=max(future_days.values(), default=7),
-            channel_categories=candidate_categories,
-            future_days=future_days,
-        )
-
     source_url, source_bytes = download_source(
         source_urls,
         source_path,
         timeout,
         retries,
         max_source_bytes,
-        validator=validate_source,
     )
     print(f"USA source downloaded: {source_url} ({source_bytes} bytes)")
 
