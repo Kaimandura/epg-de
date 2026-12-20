@@ -92,8 +92,13 @@ def master_projection(group, aliases):
     if any(not c.file.startswith("DE-") for c in group):
         return None
     group_ids = {c.id for c in group}
-    matches = [a for a in aliases if "master_id" in a
-               and group_ids.intersection(a["ids"])]
+    matches = []
+    for a in aliases:
+        # Independent producer manifests may contain the same configured
+        # projection. Exact duplicates are one authority, not a conflict.
+        # Distinct definitions remain a hard failure below.
+        if "master_id" in a and group_ids.intersection(a["ids"]) and a not in matches:
+            matches.append(a)
     if not matches:
         return None
     if len(matches) != 1 or not group_ids <= set(matches[0]["ids"]):
@@ -409,5 +414,3 @@ def audit(paths, aliases=None, require_active=True):
     return {"status": "failed" if errors or violations else "passed", "errors": errors,
             "identity_violations": violations, "identity_evidence": evidence, "outputs": summaries,
             "aliases": list(aliases)}
-
-
