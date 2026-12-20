@@ -181,6 +181,68 @@ class MasterProjectionTests(unittest.TestCase):
         self.assertNotIn(cid, {c.get("id") for c in read(out / "de.xml.gz").findall("channel")})
         self.assertIn(cid, {c.get("id") for c in read(out / "samsung.xml.gz").findall("channel")})
 
+    def test_zwei_music_verified_magenta_source_and_real_missing_interval(self):
+        import subprocess
+        from datetime import datetime, timedelta, timezone
+        from epg_schedule_quality import assess_schedule, source_identity_matches
+
+        cid = "ZweiMusicTelevision.de@SD"
+        site = "www.magenta.tv"
+        sid = "389265960194"
+        overrides = json.loads((ROOT / "config/channel-overrides.json").read_text())["channels"]
+        selected = [row for row in overrides if row["xmltv_id"] == cid]
+        self.assertEqual(len(selected), 1)
+        self.assertEqual((selected[0]["site"], selected[0]["site_id"],
+                          selected[0]["expected_source_name"]), (site, sid, "ZWEI MUSIC TELEVISION"))
+        p = self.root / "source-check"
+        upstream = p / "upstream/sites"
+        upstream.mkdir(parents=True)
+        (p / "overrides.json").write_text(json.dumps({"channels": selected}))
+        (p / "feeds.csv").write_text("channel,id,broadcast_area\n")
+        registry = ET.Element("channels")
+        # Actual upstream IDs and exact display names observed 2026-12-20.
+        magenta = ET.SubElement(registry, "channel", site=site, site_id=sid, lang="de", xmltv_id="")
+        magenta.text = "ZWEI MUSIC TELEVISION"
+        blue = ET.SubElement(registry, "channel", site="tv.blue.ch", site_id="1791", lang="de", xmltv_id=cid)
+        blue.text = "Zwei Music Television"
+        unreviewed = ET.SubElement(registry, "channel", site="web.magentatv.de", site_id="5391", lang="de", xmltv_id="")
+        unreviewed.text = "ZWEI MUSIC TELEVISION"
+        ET.ElementTree(registry).write(upstream / "source.channels.xml", encoding="utf-8")
+        cmd = [sys.executable, str(ROOT / "scripts/collect_channels.py"),
+               "--epg-root", str(p / "upstream"), "--feeds-csv", str(p / "feeds.csv"),
+               "--override-file", str(p / "overrides.json"), "--candidates", str(p / "candidates.json"),
+               "--channels", str(p / "channels.xml"), "--unmapped-report", str(p / "unmapped.csv")]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        candidates = json.loads((p / "candidates.json").read_text())["channels"][cid]
+        exact = next(c for c in candidates if c["attrs"]["site"] == site)
+        auto = next(c for c in candidates if c["attrs"]["site"] == "web.magentatv.de")
+        channel = ET.Element("channel", id=cid)
+        ET.SubElement(channel, "display-name").text = "Zwei Music Television"
+        self.assertEqual(exact["reasons"], ["manual_override"])
+        self.assertTrue(source_identity_matches(cid, exact, site, channel))
+        self.assertFalse(source_identity_matches(cid, auto, "web.magentatv.de", channel))
+        self.assertTrue(any(c["attrs"]["site"] == "tv.blue.ch" for c in candidates))
+        # Actual original source intervals: do not extend or fabricate them.
+        rows = [("1100", "1245", "Genius"), ("1245", "1430", "SchlagerSturm"),
+                ("1430", "1615", "Genius"), ("1615", "1730", "FeierSchlager")]
+        programmes = []
+        for start, stop, title in rows:
+            node = ET.Element("programme", channel=cid, start=f"20261220{start}00 +0000",
+                              stop=f"20261220{stop}00 +0000")
+            ET.SubElement(node, "title").text = title
+            programmes.append(node)
+        now = datetime(2026, 12, 20, 12, 40, 45, tzinfo=timezone.utc)
+        self.assertFalse(assess_schedule(programmes[1:], now, 4, timedelta(0),
+                                        minimum_contiguous_hours=4).adequate)
+        self.assertTrue(assess_schedule(programmes, now, 4, timedelta(0),
+                                       minimum_contiguous_hours=4).adequate)
+        magenta.text = "OTHER STATION"
+        ET.ElementTree(registry).write(upstream / "source.channels.xml", encoding="utf-8")
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Override source identity changed", result.stderr)
+
     def test_wrong_name_fails_closed(self):
         guide(self.paths[SAMSUNG], [(CH, "Different station", self.alias)])
         with self.assertRaisesRegex(ValueError, "source name changed"):
