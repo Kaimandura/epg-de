@@ -91,6 +91,38 @@ class MasterProjectionTests(unittest.TestCase):
         self.assertIn(NATIVE, {c.get("id") for c in read(out/"de.xml.gz").findall("channel")})
         self.assertNotIn(AT, {c.get("id") for c in read(out/"samsung.xml.gz").findall("channel")})
 
+    def test_required_serienplus_variants_and_silverline_survive_reconciliation(self):
+        # Actual candidate run 50595460726 merged the two required receiver
+        # IDs when all 381 timed programme titles matched. Both must survive.
+        guide(self.paths[MASTER], [
+            (NATIVE, NAME, self.native),
+            ("SerienPlus.de@HD", "SERIEN+ HD", self.native),
+            ("SerienPlus.de@SD", "SERIEN+", self.native),
+            ("Silverline.de", "Silverline", self.native),
+        ])
+        out = self.root / "out"
+        report = reconcile(self.paths, out, "DE_CORE")
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["audit"]["identity_violations"], [])
+        master = read(out / "de.xml.gz")
+        for cid in ("SerienPlus.de@HD", "SerienPlus.de@SD", "Silverline.de"):
+            self.assertEqual(sum(c.get("id") == cid for c in master.findall("channel")), 1)
+            self.assertEqual([p.findtext("title") for p in master.findall("programme")
+                              if p.get("channel") == cid], TITLES)
+
+    def test_unrelated_quality_duplicates_still_reconcile(self):
+        guide(self.paths[MASTER], [
+            (NATIVE, NAME, self.native),
+            ("Example.de@HD", "Example HD", self.native),
+            ("Example.de@SD", "Example SD", self.native),
+            ("Silverline.de", "Silverline", [(0, "Movie")]),
+        ])
+        out = self.root / "out"
+        self.assertEqual(reconcile(self.paths, out, "DE_CORE")["status"], "passed")
+        master_ids = {c.get("id") for c in read(out / "de.xml.gz").findall("channel")}
+        self.assertIn("Example.de@HD", master_ids)
+        self.assertNotIn("Example.de@SD", master_ids)
+
     def test_wrong_name_fails_closed(self):
         guide(self.paths[SAMSUNG], [(CH, "Different station", self.alias)])
         with self.assertRaisesRegex(ValueError, "source name changed"):
