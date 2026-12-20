@@ -1,8 +1,13 @@
 name: Deploy independent Germany core EPG
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        options: [DE_CORE, CH]
+        default: DE_CORE
   workflow_run:
-    workflows: [Update Germany core EPG]
+    workflows: [Update Germany core EPG, Update Switzerland master EPG]
     types: [completed]
 permissions:
   contents: read
@@ -35,10 +40,15 @@ jobs:
           python-version: "3.12"
       - name: Install image decoder
         run: python -m pip install Pillow
-      - name: Stage fully validated core with exact unchanged public Pluto and USA
+      - name: Stage only selected fresh scope and retain all other public bytes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/stage_core_release.py --output build/pages --workspace build/producer-artifacts
+          PRODUCER: ${{ github.event.workflow_run.name }}
+          MANUAL_SCOPE: ${{ inputs.scope }}
+        run: |
+          scope=DE_CORE
+          if [[ "$PRODUCER" == "Update Switzerland master EPG" || "$MANUAL_SCOPE" == CH ]]; then scope=CH; fi
+          python scripts/stage_core_release.py --scope "$scope" --output build/pages --workspace build/producer-artifacts
       - name: Recheck old public release before upload
         run: |
           PYTHONPATH=scripts python - <<'PY'
@@ -65,3 +75,4 @@ jobs:
           path: build/public-verification.json
           if-no-files-found: error
           retention-days: 90
+
