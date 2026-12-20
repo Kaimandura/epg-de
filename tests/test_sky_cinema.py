@@ -86,7 +86,11 @@ class CinemaTests(unittest.TestCase):
             self.assertEqual(len(missing), 4)
 
     def test_producer_requires_all_four_active_sky_feeds(self):
-        workflow=(ROOT/".github/workflows/update-epg.yml").read_text()
+        validator=(ROOT/"scripts/validate_de_master.sh").read_text()
+        for filename in ("update-epg.yml", "update-de-core.yml"):
+            workflow=(ROOT/".github/workflows"/filename).read_text()
+            self.assertIn("bash scripts/validate_de_master.sh final", workflow)
         for brand in ("Feelgood","Blockbuster"):
             for feed in ("HD","Plus24HD"):
-                self.assertIn("--required-active-channel SkyCinema"+brand+".de@"+feed, workflow)
+                self.assertIn("--required-active-channel SkyCinema"+brand+".de@"+feed, validator)
+
