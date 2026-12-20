@@ -69,6 +69,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test reviewed master identity and scope rules
+        run: python -m unittest discover -s tests -p test_master_projection.py -v
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -315,6 +318,7 @@ jobs:
             build/core-seal-freshness.json
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
+            build/reconciled-de/detached-master/records.xml.gz
             build/final-master-validation/freshness.json
           if-no-files-found: warn
           retention-days: 90
