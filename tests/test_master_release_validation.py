@@ -30,7 +30,8 @@ class MasterReleaseValidation(unittest.TestCase):
             (self.root / directory).mkdir(parents=True)
         for name in ("validate_de_master.sh", "validate_epg.py", "audit_epg_quality.py",
                      "cleanup_published_epgs.py", "validate_channel_namespace.py",
-                     "audit_programme_freshness.py", "finalize_master_epg.py"):
+                     "audit_programme_freshness.py", "finalize_master_epg.py",
+                     "country_scope.py", "isolate_platform_candidates.py"):
             shutil.copyfile(ROOT/"scripts"/name, self.root/"scripts"/name)
         shutil.copyfile(ROOT/"config/master-cleanup.json", self.root/"config/master-cleanup.json")
         self.guide("epg/de.xml.gz", 50)
@@ -87,3 +88,4 @@ class MasterReleaseValidation(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
