@@ -316,6 +316,7 @@ jobs:
             build/core-seal-freshness.json
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
+            build/reconciled-de/detached-master/records.xml.gz
             build/final-master-validation/freshness.json
           if-no-files-found: warn
           retention-days: 90
