@@ -39,6 +39,8 @@ OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 # Explicit user-approved DE-MASTER scope:
 # 9 IDs from run 50606782237 (artifact 17359232359), plus MinecrafTV US
 # and MovieSphere FR from run 50619316034 (artifact 17363534625).
+# Plus five exact non-DE regional IDs from run 50636132969
+# (artifact 17371282115); Eurosport 2 Germany is repaired, not excluded.
 # This is not a dynamic exclusion of failing channels. Other regional
 # IDs and products remain independent.
 DETACHED_MASTER_IDS = frozenset({
@@ -53,6 +55,11 @@ DETACHED_MASTER_IDS = frozenset({
     "MovieSphere.us@FR",
     "RedBullTV.at@US",
     "RiffTrax.us@US",
+    "ArcadiaTV.li@SD",
+    "ThePetCollective.us@US",
+    "Trailers.es@FR",
+    "UHD1.lu@SD",
+    "XITEHits.nl@UK",
 })
 
 # These are explicit, reviewed *programme* identities, not name-only aliases.
@@ -402,4 +409,5 @@ def audit(paths, aliases=None, require_active=True):
     return {"status": "failed" if errors or violations else "passed", "errors": errors,
             "identity_violations": violations, "identity_evidence": evidence, "outputs": summaries,
             "aliases": list(aliases)}
+
 
