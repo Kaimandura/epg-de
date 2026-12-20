@@ -59,6 +59,7 @@ if [[ "$stage" == final ]]; then
   fi
 
   if [[ -n "$baseline" ]]; then
+    python scripts/country_scope.py guide --scope DE --source "$baseline" --output "$baseline"
     args+=(
       --baseline "$baseline"
       --min-baseline-programme-ratio 0.60
@@ -85,3 +86,4 @@ if result["status"]!="passed":
     raise SystemExit("Final DE-MASTER current coverage failed")
 PY
 fi
+
