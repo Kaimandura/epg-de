@@ -2,7 +2,7 @@ name: Update Switzerland master EPG
 on:
   push:
     branches: [fix/ch-master-v2, main]
-    paths: ['scripts/**', 'config/**', '.github/workflows/update-ch-master.yml']
+    paths: ['scripts/**', 'config/**', 'tests/**', '.github/workflows/update-ch-master.yml']
   workflow_dispatch:
   schedule:
     - cron: '15 */8 * * *'
