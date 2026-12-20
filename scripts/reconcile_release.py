@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
+from country_scope import is_swiss_id
 from release_policy import (RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, DETACHED_MASTER_IDS, audit,
                             configured_aliases, identity_groups, inspect,
                             master_projection, timestamp, validate_file_set,
@@ -68,8 +69,8 @@ def regional_display_name(channel, region):
     first = next((node for node in names if (node.text or '').strip()), None)
     if first is None:
         return
-    prefix = 'US' if region == 'USA' else 'DE'
-    pattern = r'^(?:USA|US)\s*[:•|\-]\s*' if region == 'USA' else r'^DE\s*[:•|\-]\s*'
+    prefix = 'US' if region == 'USA' else ('CH' if region == 'CH' else 'DE')
+    pattern = r'^(?:USA|US)\s*[:•|\-]\s*' if region == 'USA' else r'^(?:DE|CH)\s*[:•|\-]\s*'
     base = first.text.strip()
     while True:
         stripped = re.sub(pattern, '', base, flags=re.IGNORECASE).strip()
@@ -90,7 +91,7 @@ def regional_display_name(channel, region):
 
 def choose(group, region, official):
     def score(c):
-        if region == 'USA':
+        if region in {'USA', 'CH'}:
             return (c.id not in official, '@' not in c.id, -c.count, c.file, c.id)
         # User-approved ownership: Magenta linear, original Pluto, then original
         # native linear/master, Samsung, and only genuinely independent Amazon.
@@ -135,8 +136,8 @@ def reconcile(paths, output, region, mapping=None):
         if fatal:
             raise ValueError('\n'.join(fatal[:20]))
         if detached_scope and label == "DE-MASTER.xml.gz":
-            detached_rows = {c.id: c.count for c in rows if c.id in DETACHED_MASTER_IDS}
-            rows = [c for c in rows if c.id not in DETACHED_MASTER_IDS]
+            detached_rows = {c.id: c.count for c in rows if c.id in DETACHED_MASTER_IDS or is_swiss_id(c.id)}
+            rows = [c for c in rows if c.id not in detached_rows]
         channels.extend(rows)
     groups, evidence = identity_groups(channels, aliases)
     plan, destinations, canonical, owners, projected_ids = {}, {}, {}, {}, {}
@@ -164,7 +165,8 @@ def reconcile(paths, output, region, mapping=None):
         # projection. Preserve its independent owner. Never discard an
         # additional, non-approved native Master identity to do this.
         if (detached_scope and "DE-MASTER.xml.gz" in projected_ids[number]
-                and set(projected_ids[number]["DE-MASTER.xml.gz"]) & DETACHED_MASTER_IDS):
+                and any(cid in DETACHED_MASTER_IDS or is_swiss_id(cid)
+                        for cid in projected_ids[number]["DE-MASTER.xml.gz"])):
             if (any(c.file == "DE-MASTER.xml.gz" for c in group)
                     or "DE-MASTER.xml.gz" == winner.file):
                 raise ValueError(f"detached ID would erase a retained Master identity: {winner.id}")
@@ -212,6 +214,7 @@ def reconcile(paths, output, region, mapping=None):
         detached_manifest = {
             "approved_ids": sorted(DETACHED_MASTER_IDS),
             "present_ids": sorted(detached_rows),
+            "swiss_country_ids": sorted(cid for cid in detached_rows if is_swiss_id(cid)),
             "channels": len(detached_rows),
             "programmes": sum(detached_counts.values()),
             "programme_counts": dict(sorted(detached_counts.items())),
