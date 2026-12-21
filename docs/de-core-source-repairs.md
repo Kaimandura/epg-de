@@ -51,4 +51,19 @@ requires exact upstream name and ID; the authentic Blue fallback remains.
 No manufactured schedules, no time extension, no relaxed identity gate.
 If a later live run cannot keep this feed valid, user granted conditional
 temporary detachment of just this exact Germany-feed ID; reintroduce only
-after independent validation. No further other IDs authorized.
+after independent validation. No further IDs were authorized on 20 December.
+
+
+## 21 December: three additional exact DE-MASTER detachments
+
+User explicitly authorized only `ClubbingTV.us@Germany`, `Eurochannel.uk@SD`
+and `NovyyMir.ru@SD` after the latest DE_CORE candidate (run 50762229851,
+artifact 17422594163) reported 849/852 Master channels with continuous required
+freshness; Magenta 255/255 and Samsung 458/458 passed programme freshness.
+The first and third had no future programme at the check; Eurochannel started
+again at 09:30 UTC, after the 09:07 UTC check. Preserve all original channel
+and programme records in detached-master/records.xml.gz and its hashed report.
+No other ID or provider is detached; no transfer to a different region based
+only on the suffix. The three IDs were present solely in the publicly served
+DE-MASTER snapshot checked on 21 December. A new complete fresh candidate,
+logo and provenance audit is required for public release.
