@@ -41,6 +41,8 @@ OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 # and MovieSphere FR from run 50619316034 (artifact 17363534625).
 # Plus five exact non-DE regional IDs from run 50636132969
 # (artifact 17371282115); Eurosport 2 Germany is repaired, not excluded.
+# 21 Dec 2026: user approved three exact IDs from run 50762229851,
+# live-de-freshness artifact 17422594163. Preserve independent source records.
 # This is not a dynamic exclusion of failing channels. Other regional
 # IDs and products remain independent.
 DETACHED_MASTER_IDS = frozenset({
@@ -60,6 +62,9 @@ DETACHED_MASTER_IDS = frozenset({
     "Trailers.es@FR",
     "UHD1.lu@SD",
     "XITEHits.nl@UK",
+    "ClubbingTV.us@Germany",
+    "Eurochannel.uk@SD",
+    "NovyyMir.ru@SD",
 })
 
 # These are explicit, reviewed *programme* identities, not name-only aliases.
