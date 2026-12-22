@@ -130,6 +130,8 @@ class MasterProjectionTests(unittest.TestCase):
         unaffected = ["MovieSphere.us@DE", "MovieSphere.us@UK", "MinecrafTV.us@CA", "RedBullTV.at@SD",
                       "Eurosport1.fr@Germany", "Eurosport2.fr@Germany", "ThePetCollective.us@DE",
                       "Trailers.es@ES", "XITEHits.nl@DE", "Silverline.de", "SerienPlus.de@SD"]
+        self.assertTrue({"ClubbingTV.us@Germany", "Eurochannel.uk@SD", "NovyyMir.ru@SD"} <= DETACHED_MASTER_IDS)
+        unaffected += ["ClubbingTV.us@US", "Eurochannel.uk@HD", "NovyyMir.ru@HD"]
         affected = sorted(DETACHED_MASTER_IDS)
         guide(self.paths[MASTER], [(cid, cid, self.native) for cid in affected + unaffected])
         source_hash = hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest()
@@ -148,15 +150,15 @@ class MasterProjectionTests(unittest.TestCase):
             original = [ET.tostring(x) for x in source.findall(tag) if x.get(attr) in affected]
             recovered = [ET.tostring(x).strip() for x in detached.findall(tag)]
             self.assertEqual(original, recovered)
-        self.assertEqual(result["detached_master"]["channels"], 16)
-        self.assertEqual(result["detached_master"]["programmes"], 80)
+        self.assertEqual(result["detached_master"]["channels"], 19)
+        self.assertEqual(result["detached_master"]["programmes"], 95)
         self.assertEqual(result["detached_master"]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(result["original_input_programmes"],
                          result["input_programmes"] + result["detached_master"]["programmes"])
 
     def test_new_detached_ids_still_allowed_in_independent_usa_products(self):
         # The additional two exclusions are deliberately DE-MASTER-only.
-        ids = ["MinecrafTV.us@US", "MovieSphere.us@FR", "ThePetCollective.us@US"]
+        ids = ["MinecrafTV.us@US", "MovieSphere.us@FR", "ThePetCollective.us@US", "ClubbingTV.us@Germany"]
         path = self.root / "usa.xml.gz"
         guide(path, [(cid, cid, self.native) for cid in ids])
         result = audit({"USA-MASTER.xml.gz": path})
