@@ -32,3 +32,10 @@ class CandidateSelectionTest(unittest.TestCase):
     def test_no_candidate_blocks(self):
         with self.assertRaises(TimeoutError):
             select_candidate(API([run(head_sha="2"*40)]), REPO, HEAD, wait_minutes=0)
+
+    def test_scoped_repair_matches_only_approved_exact_branch(self):
+        branch = "repair/arirang-logo-de-release-20261223"
+        result = select_candidate(API([run(id=8), run(id=9, head_branch=branch)]), REPO, HEAD, branch=branch)
+        self.assertEqual(result["id"], 9)
+        with self.assertRaisesRegex(ValueError, "unapproved"):
+            select_candidate(API([run(head_branch="other-repair")]), REPO, HEAD, wait_minutes=0, branch="other-repair")
