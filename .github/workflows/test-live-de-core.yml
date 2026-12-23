@@ -3,11 +3,14 @@ name: Live DE-MASTER independent of Pluto
 on:
   push:
     branches: [fix/de-core-independent]
+  pull_request:
+    branches: [main]
+    paths: ['scripts/**', 'config/**', 'tests/**', '.github/workflows/**']
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: epg-de-core-candidate
+  group: epg-de-core-candidate-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   de:
