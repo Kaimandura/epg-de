@@ -370,6 +370,51 @@
       "lang": "de",
       "expected_source_name": "Eurosport 2",
       "evidence": "Exact German upstream ID and verified DE1 XMLTV download 2026-12-20; 51 matching UTC intervals and equivalent sports programme titles with Blue Germany feed in run 50636132969. Genuine 14:00–14:45 UTC programme covers final gap. See docs/de-core-source-repairs.md."
+    },
+    {
+      "xmltv_id": "Eurosport1.fr@GermanyHD",
+      "name": "Eurosport 1 HD",
+      "site": "epgshare01.online",
+      "site_id": "DE1#Eurosport.1.de",
+      "lang": "de",
+      "expected_source_name": "Eurosport 1",
+      "evidence": "2026-12-23: exact German DE1 feed; 61 exact UTC intervals and 47 exact titles overlap failed live run 51391057004; genuine missing sports programmes 19:15–00:30 UTC present. Retain alternate source for full coverage."
+    },
+    {
+      "xmltv_id": "Eurosport1.fr@GermanyHD",
+      "name": "Eurosport 1 HD",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Eurosport.1.D.ch",
+      "lang": "de",
+      "expected_source_name": "Eurosport 1 D",
+      "evidence": "2026-12-23: German-language Eurosport 1 D feed, 44 timed intervals overlap original Germany HD from live artifact 17689592620, 54 exact intervals overlap German DE1 (equivalent sports events); original Germany HD off-air 00:30–07:30 UTC also present as source-defined Sendepause. Full contiguous source 58h."
+    },
+    {
+      "xmltv_id": "SkyShowcase.de@SD",
+      "name": "Sky Showcase",
+      "site": "epgshare01.online",
+      "site_id": "DE1#sky.showcase.de",
+      "lang": "de",
+      "expected_source_name": "sky showcase",
+      "evidence": "2026-12-23: German DE1 exact feed, 97 exact timed intervals, 86 identical titles overlap original Blue schedule (artifact 17689592620); missing Bull 17:00–17:45 UTC present; 75h continuous."
+    },
+    {
+      "xmltv_id": "WDRFernsehen.de",
+      "name": "WDR",
+      "site": "epgshare01.online",
+      "site_id": "DE1#WDR.de",
+      "lang": "de",
+      "expected_source_name": "WDR",
+      "evidence": "2026-12-23: German generic WDR main feed, 89 exact timed intervals and 50 exact titles overlap original Blue schedule, including regional block and multiple named Lokalzeit editions; 17:15–17:45 UTC genuine programme restores gap; 74h continuous. No regional ID remap."
+    },
+    {
+      "xmltv_id": "ducktv.sk@SD",
+      "name": "ducktv",
+      "site": "epgshare01.online",
+      "site_id": "CH1#ducktv.ch",
+      "lang": "de",
+      "expected_source_name": "ducktv",
+      "evidence": "2026-12-23: identity proven by 1292 identical UTC start/stop intervals AND identical titles against authentic Blue channel ducktv.sk@SD from artifact 17689592620; complete German-language schedule including original gap, 54h continuous; regional source host does not change canonical channel ID."
     }
   ]
 }
