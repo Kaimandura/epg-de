@@ -2,10 +2,7 @@
 name: Live DE-MASTER independent of Pluto
 on:
   push:
-    branches: [fix/de-core-independent]
-  pull_request:
-    branches: [main]
-    paths: ['scripts/**', 'config/**', 'tests/**', '.github/workflows/**']
+    branches: [fix/de-core-independent, repair/arirang-logo-de-release-20261223]
 permissions:
   contents: read
   actions: read
