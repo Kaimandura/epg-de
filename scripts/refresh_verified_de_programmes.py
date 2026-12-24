@@ -7,7 +7,12 @@ leave existing input unchanged; the independent final gate remains mandatory.
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
+import copy
+import gzip
+import io
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -162,15 +167,107 @@ def refresh(root, now, download=fetch):
     return report
 
 
+def refresh_epgshare(root, now, overrides, download=fetch):
+    """Late failover only for explicitly verified, exact source identities.
+
+    Keep healthy schedules and never splice, extend or relabel programme times.
+    The master channel ID is the only XML attribute changed.
+    """
+    channels = [c.get('id') for c in root.findall('channel')]
+    current = defaultdict(list)
+    for p in root.findall('programme'):
+        current[p.get('channel')].append(p)
+    candidates = defaultdict(list)
+    baseline = {}
+    seen = set()
+    for row in overrides.get('channels', []):
+        cid = row.get('xmltv_id')
+        if (row.get('site') != 'epgshare01.online' or not row.get('expected_source_name')
+                or not row.get('evidence') or not cid or channels.count(cid) != 1):
+            continue
+        tag, sep, sid = row.get('site_id', '').partition('#')
+        if not sep or not sid or not re.fullmatch(r'[A-Z0-9_]+', tag):
+            continue
+        identity = (cid, tag, sid)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        if cid not in baseline:
+            baseline[cid] = evaluate(cid, current[cid], now)
+        old = baseline[cid]
+        if old.adequate and old.contiguous_until >= now + timedelta(hours=6):
+            continue
+        candidates[tag].append((cid, sid, row['expected_source_name']))
+
+    report = []
+    best = {}
+    for tag, rows in candidates.items():
+        url = f'https://epgshare01.online/epgshare01/epg_ripper_{tag}.xml.gz'
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(download(url))) as stream:
+                raw = stream.read(160_000_001)
+            if len(raw) > 160_000_000:
+                raise ValueError('decompressed source exceeds size limit')
+            source = ET.fromstring(raw)
+            if source.tag != 'tv':
+                raise ValueError('not XMLTV')
+            wanted = {sid for _, sid, _ in rows}
+            source_channels = defaultdict(list)
+            source_records = defaultdict(list)
+            for c in source.findall('channel'):
+                if c.get('id') in wanted:
+                    source_channels[c.get('id')].append(c)
+            for p in source.findall('programme'):
+                if p.get('channel') in wanted:
+                    source_records[p.get('channel')].append(p)
+        except (OSError, EOFError, ValueError, ET.ParseError) as exc:
+            report.extend({'channel': cid, 'source': url, 'source_id': sid,
+                           'status': 'source_unavailable', 'reason': str(exc)}
+                          for cid, sid, _ in rows)
+            continue
+        for cid, sid, expected in rows:
+            entry = {'channel': cid, 'source': url, 'source_id': sid,
+                     'expected_source_name': expected}
+            report.append(entry)
+            matching = source_channels[sid]
+            if len(matching) != 1 or expected.strip().casefold() not in {
+                (name.text or '').strip().casefold() for name in matching[0].findall('display-name')
+            }:
+                entry.update(status='rejected_identity_mismatch')
+                continue
+            records = [copy.deepcopy(p) for p in source_records[sid]]
+            for p in records:
+                p.set('channel', cid)
+            records = deduplicate(records)
+            assessment = evaluate(cid, records, now)
+            if not assessment.adequate or assessment.rank <= baseline[cid].rank:
+                entry.update(status='rejected_inadequate_or_not_better',
+                             contiguous_until=assessment.contiguous_until.isoformat())
+                continue
+            entry.update(status='verified_candidate', programmes=len(records),
+                         contiguous_until=assessment.contiguous_until.isoformat())
+            if cid not in best or assessment.rank > best[cid][0].rank:
+                best[cid] = (assessment, records, entry)
+    for cid, (_, records, entry) in best.items():
+        for p in current[cid]:
+            root.remove(p)
+        root.extend(records)
+        entry['status'] = 'replaced_by_verified_source'
+    return report
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--master', required=True, type=Path)
     ap.add_argument('--report', required=True, type=Path)
+    ap.add_argument('--overrides', type=Path, default=Path(__file__).resolve().parents[1] / 'config/channel-overrides.json')
     args = ap.parse_args()
     root = ET.parse(args.master).getroot()
     if root.tag != 'tv':
         raise ValueError('not XMLTV')
-    result = refresh(root, datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    result = refresh(root, now)
+    result.extend(refresh_epgshare(root, datetime.now(timezone.utc), json.loads(args.overrides.read_text())))
     temp = args.master.with_suffix('.verified-tmp.xml')
     ET.ElementTree(root).write(temp, encoding='utf-8', xml_declaration=True)
     temp.replace(args.master)

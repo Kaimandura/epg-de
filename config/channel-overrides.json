@@ -442,6 +442,42 @@
       "lang": "de",
       "expected_source_name": "Tagesschau24",
       "evidence": "2026-12-24: ARD official programme https://www.ardmediathek.de/tagesschau24/programm/2026-12-24 confirms channel winding down and real broadcaster shutdown notices at 00:00,08:00,14:00,20:00,20:15 CET. CH1 exact same channel's 32 source-defined intervals, incl 08-14,14-20,20-20:15 CET; strict 70h coverage, no overlap. Do not invent programmes after closure."
+    },
+    {
+      "xmltv_id": "AutoMotorogSportTV.no@SD",
+      "name": "auto motor und sport",
+      "site": "epgshare01.online",
+      "site_id": "CH1#auto.motor.und.sport.ch",
+      "lang": "de",
+      "expected_source_name": "auto motor und sport",
+      "evidence": "2026-12-24: Blue catalog ID 1616 explicitly named auto motor und sport (de); 163 exact UTC programme intervals AND identical titles with the current CH1 XMLTV feed, matching prior failed artifact 17751903827. 56h genuine contiguous source coverage. Distinct from Blue ID 1783 auto motor sport; preserve canonical ID."
+    },
+    {
+      "xmltv_id": "AutoMotorogSportTV.no@SD",
+      "name": "auto motor und sport",
+      "site": "epgshare01.online",
+      "site_id": "DE1#Auto.Motor.Sport.de",
+      "lang": "de",
+      "expected_source_name": "Auto Motor Sport",
+      "evidence": "2026-12-24: 213 identical UTC intervals, 165 identical titles with original Blue ID 1616 schedule in failed artifact 17751903827; 76h genuine continuous coverage. Retain separately mapped German channel Blue ID 1783."
+    },
+    {
+      "xmltv_id": "ORFSportPlus.at@SD",
+      "name": "ORF Sport +",
+      "site": "epgshare01.online",
+      "site_id": "CH1#ORF.Sport.+.ch",
+      "lang": "de",
+      "expected_source_name": "ORF Sport +",
+      "evidence": "2026-12-24: exact Blue catalog ID 1889 ORF Sport +; CH1 82 exact UTC intervals and 82 identical titles against failed artifact 17751903827, 57h uninterrupted genuine source schedule; ORF broadcaster official programme confirms missing 08:45–09:45 CET broadcast."
+    },
+    {
+      "xmltv_id": "ORFSportPlus.at@SD",
+      "name": "ORF Sport +",
+      "site": "epgshare01.online",
+      "site_id": "DE1#ORF.SPORT.+.de",
+      "lang": "de",
+      "expected_source_name": "ORF SPORT +",
+      "evidence": "2026-12-24: exact ORF SPORT + German DE1 schedule, 103 shared identical UTC programme intervals, 76h continuous genuine source; official ORF broadcast programme confirms missing current broadcast. No remap of independent HD ID."
     }
   ]
 }
