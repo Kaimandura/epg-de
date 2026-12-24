@@ -162,6 +162,9 @@ jobs:
             --grab-timeout-seconds "${{ steps.profile.outputs.grab_timeout }}" \
             --overall-timeout-seconds "${{ steps.profile.outputs.overall_timeout }}"
 
+      - name: Refresh exact Clubbing France and The Asylum US schedules
+        run: python scripts/refresh_verified_de_programmes.py --master build/publish/de.xml --report build/priority/verified-refresh.json
+
       - name: Refresh verified Samsung schedules directly before export
         shell: bash
         run: |
@@ -244,6 +247,7 @@ jobs:
             build/publish/coverage.csv
             build/priority/master-freshness.json
             build/priority/samsung-refresh.json
+            build/priority/verified-refresh.json
           if-no-files-found: warn
           retention-days: 7
 

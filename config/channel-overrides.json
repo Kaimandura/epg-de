@@ -415,6 +415,33 @@
       "lang": "de",
       "expected_source_name": "ducktv",
       "evidence": "2026-12-23: identity proven by 1292 identical UTC start/stop intervals AND identical titles against authentic Blue channel ducktv.sk@SD from artifact 17689592620; complete German-language schedule including original gap, 54h continuous; regional source host does not change canonical channel ID."
+    },
+    {
+      "xmltv_id": "FIFAPlus.uk",
+      "name": "FIFA+",
+      "site": "plex.tv",
+      "site_id": "66628c68346b86608532dbcf",
+      "lang": "en",
+      "expected_source_name": "FIFA+",
+      "evidence": "2026-12-24: iptv-org database feeds.csv marks FIFAPlus.uk English/Global as default=true; exact upstream plex.tv FIFAPlus.uk@English source. Original generic Shahid schedule was only Arabic 'programme schedule unavailable' placeholders, not actual programming. Provider grid direct GET for 24/25 Dec yielded 28 real records, 40h contiguous and no invalid intervals; existing English source independently passed in run 51439758871. Retain the canonical generic ID and reconcile genuine aliases by existing identity policy."
+    },
+    {
+      "xmltv_id": "FIFAPlus.uk",
+      "name": "FIFA+",
+      "site": "i.mjh.nz",
+      "site_id": "Plex/gb#64305451fc3be5947773c339-66628c68346b86608532dbcf",
+      "lang": "en",
+      "expected_source_name": "FIFA+",
+      "evidence": "2026-12-24: exact same global English Plex grid key 66628c68346b86608532dbcf, UK provider metadata; directly downloaded Plex/gb XMLTV 28 contiguous records, 40h coverage; distinct US and regional language variants not merged."
+    },
+    {
+      "xmltv_id": "tagesschau24.de@HD",
+      "name": "tagesschau24 HD",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Tagesschau24.ch",
+      "lang": "de",
+      "expected_source_name": "Tagesschau24",
+      "evidence": "2026-12-24: ARD official programme https://www.ardmediathek.de/tagesschau24/programm/2026-12-24 confirms channel winding down and real broadcaster shutdown notices at 00:00,08:00,14:00,20:00,20:15 CET. CH1 exact same channel's 32 source-defined intervals, incl 08-14,14-20,20-20:15 CET; strict 70h coverage, no overlap. Do not invent programmes after closure."
     }
   ]
 }
