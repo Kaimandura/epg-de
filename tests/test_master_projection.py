@@ -132,6 +132,18 @@ class MasterProjectionTests(unittest.TestCase):
                       "Trailers.es@ES", "XITEHits.nl@DE", "Silverline.de", "SerienPlus.de@SD"]
         self.assertTrue({"ClubbingTV.us@Germany", "Eurochannel.uk@SD", "NovyyMir.ru@SD"} <= DETACHED_MASTER_IDS)
         unaffected += ["ClubbingTV.us@US", "Eurochannel.uk@HD", "NovyyMir.ru@HD"]
+        # Exact authorization only: the eight inactive IDs from the 25 Dec
+        # candidate are excluded, not the related regional/provider feeds.
+        expected_new = {
+            "1FLTV.li@SD", "DW.de@Arabic", "Filmgold.de@HD",
+            "Naruto.us@Germany", "RedBullTV.at@EUMENA", "SpiegelTV.de@HD",
+            "TOPTRUECRIME.de@HD", "TerraMaterWILD.de@German",
+        }
+        self.assertTrue(expected_new <= DETACHED_MASTER_IDS)
+        unaffected += ["DW.de@English", "Naruto.us@US", "Filmgold.de@SD",
+                       "R9.at@SD", "XITEHits.nl@Germany", "3sat.de@HD",
+                       "ORFIII.at@HD", "SkySportBundesliga.de@SD", "TOPSERIEN.de@HD"]
+        self.assertFalse(set(unaffected) & DETACHED_MASTER_IDS)
         affected = sorted(DETACHED_MASTER_IDS)
         guide(self.paths[MASTER], [(cid, cid, self.native) for cid in affected + unaffected])
         source_hash = hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest()
@@ -150,8 +162,8 @@ class MasterProjectionTests(unittest.TestCase):
             original = [ET.tostring(x) for x in source.findall(tag) if x.get(attr) in affected]
             recovered = [ET.tostring(x).strip() for x in detached.findall(tag)]
             self.assertEqual(original, recovered)
-        self.assertEqual(result["detached_master"]["channels"], 19)
-        self.assertEqual(result["detached_master"]["programmes"], 95)
+        self.assertEqual(result["detached_master"]["channels"], 27)
+        self.assertEqual(result["detached_master"]["programmes"], 135)
         self.assertEqual(result["detached_master"]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(result["original_input_programmes"],
                          result["input_programmes"] + result["detached_master"]["programmes"])

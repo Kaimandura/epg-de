@@ -65,6 +65,16 @@ DETACHED_MASTER_IDS = frozenset({
     "ClubbingTV.us@Germany",
     "Eurochannel.uk@SD",
     "NovyyMir.ru@SD",
+    # 25 Dec 2026: user approved exactly the eight inactive IDs from
+    # run 51740738734, reconciliation artifact 17832282433.
+    "1FLTV.li@SD",
+    "DW.de@Arabic",
+    "Filmgold.de@HD",
+    "Naruto.us@Germany",
+    "RedBullTV.at@EUMENA",
+    "SpiegelTV.de@HD",
+    "TOPTRUECRIME.de@HD",
+    "TerraMaterWILD.de@German",
 })
 
 # These are explicit, reviewed *programme* identities, not name-only aliases.

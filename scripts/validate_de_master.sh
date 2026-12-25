@@ -37,12 +37,11 @@ args=(
 )
 
 if [[ "$stage" == final ]]; then
-  # The previous real DE candidate had these receiver IDs. A zero-programme
-  # source failure or identity merge must not silently erase any of them.
+  # Preserve the six repaired receiver IDs from the previous candidate.
+  # The eight independently authorized inactive IDs are now detached by
+  # release_policy/reconcile_release; no other receiver is exempted.
   for cid in \
-    1FLTV.li@SD 3sat.de@HD DW.de@Arabic Filmgold.de@HD Naruto.us@Germany \
-    ORFIII.at@HD RedBullTV.at@EUMENA SkySportBundesliga.de@SD SpiegelTV.de@HD \
-    TOPSERIEN.de@HD TOPTRUECRIME.de@HD TerraMaterWILD.de@German \
+    3sat.de@HD ORFIII.at@HD SkySportBundesliga.de@SD TOPSERIEN.de@HD \
     R9.at@SD XITEHits.nl@Germany; do
     args+=(--required-active-channel "$cid")
   done

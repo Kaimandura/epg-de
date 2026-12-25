@@ -19,18 +19,10 @@ REQUIRED = {
     "SerienPlus.de@SD": "SERIEN+",
     "OneTerra.de@SD": "One TERRA",
     "CrimeTime.de@SD": "Crime Time",
-    "1FLTV.li@SD": "1 FL TV",
     "3sat.de@HD": "3sat HD",
-    "DW.de@Arabic": "DW Arabic",
-    "Filmgold.de@HD": "Filmgold",
-    "Naruto.us@Germany": "Naruto",
     "ORFIII.at@HD": "ORF III HD",
-    "RedBullTV.at@EUMENA": "Red Bull TV English",
     "SkySportBundesliga.de@SD": "Sky Sport Bundesliga",
-    "SpiegelTV.de@HD": "SPIEGEL TV Konflikt",
     "TOPSERIEN.de@HD": "Top Serien",
-    "TOPTRUECRIME.de@HD": "Top True Crime",
-    "TerraMaterWILD.de@German": "Terra Mater Wild",
     "R9.at@SD": "R9 Österreich",
     "XITEHits.nl@Germany": "XITE Hits",
 }
@@ -91,10 +83,10 @@ class MasterReleaseValidation(unittest.TestCase):
         self.assertNotEqual(result.returncode,0)
         self.assertIn("baseline",result.stdout+result.stderr)
     def test_final_rejects_silently_removed_known_receiver(self):
-        self.guide("build/reconciled-de/de.xml.gz",40,omit="RedBullTV.at@EUMENA")
+        self.guide("build/reconciled-de/de.xml.gz",40,omit="R9.at@SD")
         result=self.run_stage("final")
         self.assertNotEqual(result.returncode,0)
-        self.assertIn("Required channel missing: RedBullTV.at@EUMENA",result.stdout+result.stderr)
+        self.assertIn("Required channel missing: R9.at@SD",result.stdout+result.stderr)
 
     def test_final_rejects_stale_silverline(self):
         self.guide("build/reconciled-de/de.xml.gz",40,silverline_current=False)
