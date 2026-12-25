@@ -195,6 +195,15 @@ IDs (including US callsigns) are otherwise left intact.
     }
     if cid.casefold() in required_receiver_variants:
         return required_receiver_variants[cid.casefold()]
+    # Receiver-level 3sat/ORF III and Bundesliga feeds are protected after
+    # the exact-head 24 Dec candidate lost known IDs through schedule grouping.
+    # Bundesliga's main channel and numbered event feeds can air identical
+    # programmes temporarily but are not the same receiver identity.
+    receiver = cid.casefold()
+    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd"}:
+        return "receiver:" + receiver
+    if re.fullmatch(r"skysportbundesliga[0-9]*\.de@(?:sd|hd|uhd)", receiver):
+        return "receiver:" + receiver
     suffix = cid.partition("@")[2].casefold()
     suffix = re.sub(r"(?:uhd|fhd|hd|sd|4k)$", "", suffix)
     suffix = {'dach':'de','germany':'de','german':'de','deutsch':'de'}.get(suffix,suffix)

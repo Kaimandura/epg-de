@@ -26,14 +26,38 @@ SIGNATURES = (bytes.fromhex("89504e470d0a1a0a"), bytes.fromhex("ffd8ff"), b"RIFF
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 _HOST_SLOTS = {}
 _HOST_SLOTS_LOCK = Lock()
+_HOST_NEXT_REQUEST = {}
+# Raw GitHub returned 429 during a 147-image verification burst. Serialize
+# this host and pace requests; all workers respect a shared Retry-After.
+_HOST_MIN_INTERVAL = {"raw.githubusercontent.com": 0.6}
+
 
 
 def host_slot(host):
     with _HOST_SLOTS_LOCK:
         if host not in _HOST_SLOTS:
             _HOST_SLOTS[host] = BoundedSemaphore(1 if host in {
-                "upload.wikimedia.org", "thumb.wikimedia.org"} else 2)
+                "upload.wikimedia.org", "thumb.wikimedia.org", "raw.githubusercontent.com"} else 2)
         return _HOST_SLOTS[host]
+
+
+def wait_for_host(host):
+    if host not in _HOST_MIN_INTERVAL:
+        return
+    while True:
+        with _HOST_SLOTS_LOCK:
+            now = time.monotonic()
+            delay = _HOST_NEXT_REQUEST.get(host, 0) - now
+            if delay <= 0:
+                _HOST_NEXT_REQUEST[host] = now + _HOST_MIN_INTERVAL.get(host, 0)
+                return
+        time.sleep(delay)
+
+
+def defer_host(host, seconds):
+    with _HOST_SLOTS_LOCK:
+        _HOST_NEXT_REQUEST[host] = max(_HOST_NEXT_REQUEST.get(host, 0),
+                                       time.monotonic() + seconds)
 
 
 def retry_delay(headers, attempt):
@@ -52,7 +76,7 @@ def retry_delay(headers, attempt):
     return random.uniform(0.5, 1.0) * min(2 ** (attempt + 1), 8)
 
 
-def check_url(url, timeout=10, retries=2, decode_image=None):
+def check_url(url, timeout=10, retries=4, decode_image=None):
     """Verify the exact published URL; never silently accept a fallback URL.
 
     Retry only transient 429/5xx errors. Permanent HTTP failures and invalid
@@ -69,7 +93,8 @@ def check_url(url, timeout=10, retries=2, decode_image=None):
         return fail("non_https_or_credentials")
 
     transient = {408, 425, 429, 500, 502, 503, 504}
-    slot = host_slot(parsed.hostname.lower())
+    host = parsed.hostname.lower()
+    slot = host_slot(host)
     for attempt in range(retries + 1):
         req = urllib.request.Request(
             url,
@@ -77,6 +102,7 @@ def check_url(url, timeout=10, retries=2, decode_image=None):
         )
         try:
             with slot:
+                wait_for_host(host)
                 with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as response:
                     final = urlsplit(response.geturl())
                     if final.scheme != "https" or final.username or final.password:
@@ -131,7 +157,18 @@ def check_url(url, timeout=10, retries=2, decode_image=None):
             is_wikimedia = parsed.hostname.lower() in {
                 "upload.wikimedia.org", "thumb.wikimedia.org"}
             if (exc.code in transient or (is_wikimedia and exc.code == 403)) and attempt < retries:
-                time.sleep(retry_delay(exc.headers, attempt))
+                delay = retry_delay(exc.headers, attempt)
+                if exc.code == 429 and host in _HOST_MIN_INTERVAL:
+                    # Do not keep hammering a rate-limited provider from other
+                    # workers. Honour Retry-After and back off even without it.
+                    delay = max(delay, min(8 * (2 ** attempt), 90))
+                    # An excessive server-requested wait cannot fit the CI
+                    # budget. Fail closed as unverified, not as a valid logo.
+                    if delay > 120:
+                        return {**fail("rate_limited", exc.code), "retryable": True}
+                    defer_host(host, delay)
+                else:
+                    time.sleep(delay)
                 continue
             if exc.code == 429:
                 return {**fail("rate_limited", exc.code), "retryable": True}

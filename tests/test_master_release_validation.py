@@ -19,6 +19,20 @@ REQUIRED = {
     "SerienPlus.de@SD": "SERIEN+",
     "OneTerra.de@SD": "One TERRA",
     "CrimeTime.de@SD": "Crime Time",
+    "1FLTV.li@SD": "1 FL TV",
+    "3sat.de@HD": "3sat HD",
+    "DW.de@Arabic": "DW Arabic",
+    "Filmgold.de@HD": "Filmgold",
+    "Naruto.us@Germany": "Naruto",
+    "ORFIII.at@HD": "ORF III HD",
+    "RedBullTV.at@EUMENA": "Red Bull TV English",
+    "SkySportBundesliga.de@SD": "Sky Sport Bundesliga",
+    "SpiegelTV.de@HD": "SPIEGEL TV Konflikt",
+    "TOPSERIEN.de@HD": "Top Serien",
+    "TOPTRUECRIME.de@HD": "Top True Crime",
+    "TerraMaterWILD.de@German": "Terra Mater Wild",
+    "R9.at@SD": "R9 Österreich",
+    "XITEHits.nl@Germany": "XITE Hits",
 }
 
 class MasterReleaseValidation(unittest.TestCase):
@@ -37,9 +51,11 @@ class MasterReleaseValidation(unittest.TestCase):
         self.guide("epg/de.xml.gz", 50)
         self.guide("build/validated-input-de/de.xml.gz", 25)
 
-    def guide(self, name, count, silverline_current=True, other_current=True):
+    def guide(self, name, count, silverline_current=True, other_current=True, omit=None):
         root = ET.Element("tv")
         ids = dict(REQUIRED)
+        if omit:
+            ids.pop(omit)
         ids.update({f"Example{i}.de":f"Example channel {i}" for i in range(count-len(ids))})
         start = datetime.now(timezone.utc).replace(minute=0,second=0,microsecond=0)-timedelta(hours=1)
         for cid, display in ids.items():
@@ -74,6 +90,12 @@ class MasterReleaseValidation(unittest.TestCase):
         result=self.run_stage("final")
         self.assertNotEqual(result.returncode,0)
         self.assertIn("baseline",result.stdout+result.stderr)
+    def test_final_rejects_silently_removed_known_receiver(self):
+        self.guide("build/reconciled-de/de.xml.gz",40,omit="RedBullTV.at@EUMENA")
+        result=self.run_stage("final")
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn("Required channel missing: RedBullTV.at@EUMENA",result.stdout+result.stderr)
+
     def test_final_rejects_stale_silverline(self):
         self.guide("build/reconciled-de/de.xml.gz",40,silverline_current=False)
         result=self.run_stage("final")

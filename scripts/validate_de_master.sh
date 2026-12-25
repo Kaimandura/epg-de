@@ -37,6 +37,15 @@ args=(
 )
 
 if [[ "$stage" == final ]]; then
+  # The previous real DE candidate had these receiver IDs. A zero-programme
+  # source failure or identity merge must not silently erase any of them.
+  for cid in \
+    1FLTV.li@SD 3sat.de@HD DW.de@Arabic Filmgold.de@HD Naruto.us@Germany \
+    ORFIII.at@HD RedBullTV.at@EUMENA SkySportBundesliga.de@SD SpiegelTV.de@HD \
+    TOPSERIEN.de@HD TOPTRUECRIME.de@HD TerraMaterWILD.de@German \
+    R9.at@SD XITEHits.nl@Germany; do
+    args+=(--required-active-channel "$cid")
+  done
   baseline=""
   if [[ -f epg/de.xml.gz ]]; then
     mkdir -p build/baseline
