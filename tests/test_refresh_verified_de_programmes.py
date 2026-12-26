@@ -3,7 +3,8 @@ import json
 import unittest
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
-from refresh_verified_de_programmes import (CLUB, ASYLUM, CLUB_SERVICE, parse_clubbing, parse_xumo, deduplicate, evaluate, programme, refresh, refresh_epgshare)
+from refresh_verified_de_programmes import (CLUB, ASYLUM, CLUB_SERVICE, parse_clubbing, parse_xumo, deduplicate, evaluate, programme, refresh, refresh_epgshare,
+    SPORTDIGITAL, SPORTDIGITAL_URL, parse_sportdigital, refresh_sportdigital)
 
 
 class VerifiedSourcesTest(unittest.TestCase):
@@ -74,3 +75,62 @@ class VerifiedSourcesTest(unittest.TestCase):
         row.pop('evidence')
         self.assertEqual(refresh_epgshare(root,now,cfg,lambda _:self.fail('unverified download')),[])
         self.assertEqual(ET.tostring(root),before)
+
+    def sportdigital_page(self, url=SPORTDIGITAL_URL, missing_stop=False):
+        meta = {'@graph': [{'@type': 'CollectionPage', 'url': url,
+                            'name': 'Sportdigital FUSSBALL 2 | TV-Programm'}]}
+        def card(start, stop, continuation=False):
+            return ('<div class="epgKarte" data-epg-id="same-programme-id">'
+                    f'<time datetime="{start}">Start</time>'
+                    + (f'<time datetime="{stop}">Stop</time>' if stop else '')
+                    + '<h3 class="epgTitel">'
+                    + ('<span class="epgFortsetzungHinweis">Fortsetzung: </span>' if continuation else '')
+                    + 'Fixture match</h3><p class="epgInfo">Fixture league: Fixture match</p></div>')
+        a, b, c = ('2026-12-26T14:00:00+01:00', '2026-12-26T20:00:00+01:00',
+                   '2026-12-27T04:00:00+01:00')
+        return ('<script type="application/ld+json">' + json.dumps(meta) + '</script>'
+                + card(a, None if missing_stop else b) + card(b, c) + card(b, c, True)).encode()
+
+    def test_sportdigital_exact_official_times_and_repeats(self):
+        records = parse_sportdigital(self.sportdigital_page())
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0].get('start'), '20261226130000 +0000')
+        self.assertEqual(records[1].get('start'), '20261226190000 +0000')
+        self.assertEqual(records[1].get('stop'), '20261227030000 +0000')
+        self.assertEqual(records[1].findtext('title'), 'Fixture league: Fixture match')
+        self.assertEqual(records[1].findtext('sub-title'), 'Fixture match')
+        with self.assertRaises(ValueError):
+            parse_sportdigital(self.sportdigital_page(url='https://start.sportdigital.de/tvprogramm/sdf'))
+        with self.assertRaises(ValueError):
+            parse_sportdigital(self.sportdigital_page(missing_stop=True))
+
+    def test_sportdigital_failover_does_not_change_other_records(self):
+        now = datetime(2026, 12, 26, 13, 26, tzinfo=timezone.utc)
+        root = ET.fromstring(f'<tv><channel id="{SPORTDIGITAL}"/><channel id="other"/>'
+                             f'<programme channel="{SPORTDIGITAL}" start="20261226133000 +0000" '
+                             'stop="20261227030000 +0000"><title>Future only</title></programme>'
+                             '<programme channel="other" start="20261226130000 +0000" '
+                             'stop="20261227030000 +0000"><title>Keep</title></programme></tv>')
+        original = ET.tostring(root)
+        result = refresh_sportdigital(root, now, lambda _: self.sportdigital_page(missing_stop=True))
+        self.assertEqual(result[0]['status'], 'kept_existing_for_final_gate')
+        self.assertEqual(ET.tostring(root), original)
+        result = refresh_sportdigital(root, now, lambda _: self.sportdigital_page())
+        self.assertEqual(result[0]['status'], 'replaced_by_verified_source')
+        p = root.findall(f'programme[@channel="{SPORTDIGITAL}"]')
+        self.assertTrue(evaluate(SPORTDIGITAL, p, now).adequate)
+        self.assertEqual(root.find('programme[@channel="other"]').findtext('title'), 'Keep')
+
+    def test_direct_epgshare_catalogue_independent_mapping(self):
+        now = datetime(2026, 12, 26, 13, 26, tzinfo=timezone.utc)
+        root = ET.fromstring(f'<tv><channel id="{SPORTDIGITAL}"/></tv>')
+        row = {'xmltv_id':SPORTDIGITAL,'site':'epgshare01.online',
+               'site_id':'CH1#SPORTDIGITAL.FUSSBALL.2.ch',
+               'expected_source_name':'SPORTDIGITAL FUSSBALL 2','evidence':'verified direct XMLTV'}
+        data = gzip.compress(b'<tv><channel id="SPORTDIGITAL.FUSSBALL.2.ch">'
+                             b'<display-name>SPORTDIGITAL FUSSBALL 2</display-name></channel>'
+                             b'<programme channel="SPORTDIGITAL.FUSSBALL.2.ch" start="20261226130000 +0000" '
+                             b'stop="20261227030000 +0000"><title>Fixture</title></programme></tv>')
+        report = refresh_epgshare(root, now, {'late_refresh_channels':[row]}, lambda _:data)
+        self.assertEqual(report[0]['status'],'replaced_by_verified_source')
+        self.assertEqual(root.find('programme').get('channel'), SPORTDIGITAL)

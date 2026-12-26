@@ -28,6 +28,8 @@ CLUB = 'ClubbingTV.us@France'
 ASYLUM = 'TheAsylum.us@US'
 CLUB_SERVICE = 'https://lezapptv.fr/index.php/chaine/clubbingtv#broadcastservice'
 XUMO_CHANNEL = 99991331
+SPORTDIGITAL = 'SportdigitalFUSSBALL2.de@HD'
+SPORTDIGITAL_URL = 'https://start.sportdigital.de/tvprogramm/sdf2'
 
 
 def fetch(url: str) -> bytes:
@@ -116,6 +118,125 @@ def parse_xumo(data):
     return records
 
 
+class SportdigitalCards(HTMLParser):
+    """Read explicit broadcast timestamps from the broadcaster's exact EPG cards."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.cards = []
+        self.card = None
+        self.depth = 0
+        self.field = None
+        self.field_tag = None
+        self.continuation = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        cls = attrs.get('class', '').split()
+        if tag == 'div':
+            if self.card is not None:
+                self.depth += 1
+            elif 'epgKarte' in cls:
+                if not attrs.get('data-epg-id'):
+                    raise ValueError('Sportdigital broadcast ID missing')
+                self.card = {'id': attrs['data-epg-id'], 'times': [], 'title': [], 'info': []}
+                self.depth = 1
+        if self.card is None:
+            return
+        if tag == 'time':
+            value = attrs.get('datetime')
+            if not value:
+                raise ValueError('Sportdigital timestamp missing')
+            self.card['times'].append(value)
+        elif tag == 'h3' and 'epgTitel' in cls:
+            self.field, self.field_tag = 'title', tag
+        elif tag == 'p' and 'epgInfo' in cls:
+            self.field, self.field_tag = 'info', tag
+        elif tag == 'span' and 'epgFortsetzungHinweis' in cls:
+            self.continuation = True
+
+    def handle_data(self, data):
+        if self.card is not None and self.field and not self.continuation:
+            self.card[self.field].append(data)
+
+    def handle_endtag(self, tag):
+        if self.card is None:
+            return
+        if tag == 'span' and self.continuation:
+            self.continuation = False
+        if tag == self.field_tag:
+            self.field, self.field_tag = None, None
+        if tag == 'div':
+            self.depth -= 1
+            if self.depth == 0:
+                self.cards.append(self.card)
+                self.card = None
+                self.field, self.field_tag = None, None
+                self.continuation = False
+
+
+def parse_sportdigital(data):
+    html = data.decode('utf-8')
+    metadata = JsonLd()
+    metadata.feed(html)
+    pages = [item for doc in metadata.documents if isinstance(doc, dict)
+             for item in doc.get('@graph', []) if item.get('@type') == 'CollectionPage']
+    if len(pages) != 1 or pages[0].get('url') != SPORTDIGITAL_URL or (
+            pages[0].get('name') != 'Sportdigital FUSSBALL 2 | TV-Programm'):
+        raise ValueError('Sportdigital exact broadcaster page identity mismatch')
+    parser = SportdigitalCards()
+    parser.feed(html)
+    parser.close()
+    if parser.card is not None or not parser.cards:
+        raise ValueError('truncated or empty Sportdigital programme cards')
+    records = {}
+    for card in parser.cards:
+        if len(card['times']) != 2:
+            raise ValueError('Sportdigital programme must have both source timestamps')
+        title = ''.join(card['title']).strip()
+        info = ''.join(card['info']).strip()
+        if not title:
+            raise ValueError('Sportdigital programme title missing')
+        # The long programme label is the same text distributed in XMLTV.
+        # Neither the time nor the actual source text is extrapolated.
+        p = programme(SPORTDIGITAL, *card['times'], info or title)
+        if info and title != info:
+            ET.SubElement(p, 'sub-title').text = title
+        signature = (p.get('start'), p.get('stop'), p.findtext('title'))
+        # The same programme ID can be reused for a genuine repeat. Only
+        # collapse the identical timed occurrence (including midnight cards).
+        key = (card['id'], p.get('start'), p.get('stop'))
+        previous = records.get(key)
+        if previous is not None and previous[0] != signature:
+            raise ValueError('conflicting Sportdigital timed programme ID')
+        records[key] = (signature, p)
+    return deduplicate([p for _, p in records.values()])
+
+
+def refresh_sportdigital(root, now, download=fetch):
+    """Prefer the broadcaster for an inadequate exact channel; keep healthy input."""
+    if len([c for c in root.findall('channel') if c.get('id') == SPORTDIGITAL]) != 1:
+        return []  # Required-active final gate independently catches missing channel.
+    old = [p for p in root.findall('programme') if p.get('channel') == SPORTDIGITAL]
+    baseline = evaluate(SPORTDIGITAL, old, now)
+    if baseline.adequate and baseline.contiguous_until >= now + timedelta(hours=6):
+        return []
+    entry = {'channel': SPORTDIGITAL, 'source': SPORTDIGITAL_URL, 'old_programmes': len(old)}
+    try:
+        candidate = parse_sportdigital(download(SPORTDIGITAL_URL))
+        assessment = evaluate(SPORTDIGITAL, candidate, now)
+        if not assessment.adequate or assessment.rank <= baseline.rank:
+            raise ValueError(f'broadcaster schedule not adequate or better: {assessment}')
+        for p in old:
+            root.remove(p)
+        root.extend(candidate)
+        entry.update(status='replaced_by_verified_source', programmes=len(candidate),
+                     contiguous_until=assessment.contiguous_until.isoformat())
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        entry.update(status='kept_existing_for_final_gate', reason=str(exc))
+    return [entry]
+
+
 def deduplicate(records):
     # Only genuinely identical source records may be collapsed. Distinct,
     # contradictory overlapping records are rejected by assess_schedule.
@@ -180,7 +301,7 @@ def refresh_epgshare(root, now, overrides, download=fetch):
     candidates = defaultdict(list)
     baseline = {}
     seen = set()
-    for row in overrides.get('channels', []):
+    for row in [*overrides.get('channels', []), *overrides.get('late_refresh_channels', [])]:
         cid = row.get('xmltv_id')
         if (row.get('site') != 'epgshare01.online' or not row.get('expected_source_name')
                 or not row.get('evidence') or not cid or channels.count(cid) != 1):
@@ -267,6 +388,7 @@ def main():
         raise ValueError('not XMLTV')
     now = datetime.now(timezone.utc)
     result = refresh(root, now)
+    result.extend(refresh_sportdigital(root, datetime.now(timezone.utc)))
     result.extend(refresh_epgshare(root, datetime.now(timezone.utc), json.loads(args.overrides.read_text())))
     temp = args.master.with_suffix('.verified-tmp.xml')
     ET.ElementTree(root).write(temp, encoding='utf-8', xml_declaration=True)

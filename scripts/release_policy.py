@@ -75,6 +75,10 @@ DETACHED_MASTER_IDS = frozenset({
     "SpiegelTV.de@HD",
     "TOPTRUECRIME.de@HD",
     "TerraMaterWILD.de@German",
+    # 26 Dec 2026: user confirmed both Serien+ variants are no longer
+    # offered and explicitly detached these exact receiver IDs.
+    "SerienPlus.de@HD",
+    "SerienPlus.de@SD",
 })
 
 # These are explicit, reviewed *programme* identities, not name-only aliases.

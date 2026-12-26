@@ -551,5 +551,16 @@
       "expected_source_name": "Lilo TV",
       "evidence": "2026-12-26: verified exact upstream CH1 listing and actual XMLTV source; 136 identical UTC start/stop/title records against Blue station 1914 (artifact 17844772696). Actual Echt lecker! broadcast 2026-12-25 11:00–11:30 UTC covers the 11:13:49–11:30 UTC release gap. 149 source records; continuous schedule through 2026-12-29 04:10 UTC. Same German-language feed; keep original receiver ID."
     }
+  ],
+  "late_refresh_channels": [
+    {
+      "xmltv_id": "SportdigitalFUSSBALL2.de@HD",
+      "name": "SPORTDIGITAL FUSSBALL 2",
+      "site": "epgshare01.online",
+      "site_id": "CH1#SPORTDIGITAL.FUSSBALL.2.ch",
+      "lang": "de",
+      "expected_source_name": "SPORTDIGITAL FUSSBALL 2",
+      "evidence": "2026-12-26: direct CH1 XMLTV contains exact channel and 50 source programmes, 32 exact UTC start/stop/title matches with Blue 2100 (artifact 17913629507). Broadcaster start.sportdigital.de/tvprogramm/sdf2 confirms Sivasspor - Samsunspor 12:30–14:30 CET covering the old gap at 14:26 CET. Continuous through 2026-12-29 05:00 UTC. Direct XMLTV key absent in current iptv-org CH1 catalogue, so only use identity-checked late refresh; never substitute Sportdigital FUSSBALL or Sportdigital1+."
+    }
   ]
 }
