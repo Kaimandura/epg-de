@@ -158,7 +158,7 @@ def validate_file_set(names, region, extra=()):
         raise ValueError(f'{region}: missing or unexpected release files: {sorted(set(names) ^ required)}')
 MAGENTA_REQUIRED = ["MagentaSport.de@SD", "MagentaTV.de@MSSport",
                     *[f"MagentaTV.de@MyTeamTVSport{i:02d}" for i in range(1, 19)],
-                    "MagentaTV.de@SkySportKompakt1"]
+                    "MagentaTV.de@SkySportKompakt1", "LiloTV.de@SD"]
 
 
 def name_key(value):
@@ -298,7 +298,7 @@ def inspect(path, label=None, require_active=True):
     if require_active:
         errors.extend(f"{label}: inactive channel {c.id}" for c in channels.values() if not c.count)
     if label == "DE-MAGENTA.xml.gz":
-        errors.extend(f"{label}: missing/inactive required sport {cid}" for cid in MAGENTA_REQUIRED
+        errors.extend(f"{label}: missing/inactive required channel {cid}" for cid in MAGENTA_REQUIRED
                       if cid not in channels or not channels[cid].count)
     return list(channels.values()), errors, {"channels": len(channels), "programmes": count}
 

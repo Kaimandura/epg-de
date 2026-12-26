@@ -37,12 +37,12 @@ args=(
 )
 
 if [[ "$stage" == final ]]; then
-  # Preserve the six repaired receiver IDs from the previous candidate.
+  # Preserve the repaired receiver IDs from the previous candidate.
   # The eight independently authorized inactive IDs are now detached by
   # release_policy/reconcile_release; no other receiver is exempted.
   for cid in \
     3sat.de@HD ORFIII.at@HD SkySportBundesliga.de@SD TOPSERIEN.de@HD \
-    R9.at@SD XITEHits.nl@Germany; do
+    R9.at@SD XITEHits.nl@Germany LiloTV.de@SD; do
     args+=(--required-active-channel "$cid")
   done
   baseline=""

@@ -25,6 +25,7 @@ REQUIRED = {
     "TOPSERIEN.de@HD": "Top Serien",
     "R9.at@SD": "R9 Österreich",
     "XITEHits.nl@Germany": "XITE Hits",
+    "LiloTV.de@SD": "Lilo TV",
 }
 
 class MasterReleaseValidation(unittest.TestCase):
@@ -87,6 +88,12 @@ class MasterReleaseValidation(unittest.TestCase):
         result=self.run_stage("final")
         self.assertNotEqual(result.returncode,0)
         self.assertIn("Required channel missing: R9.at@SD",result.stdout+result.stderr)
+
+    def test_final_rejects_removed_lilo_tv(self):
+        self.guide("build/reconciled-de/de.xml.gz",40,omit="LiloTV.de@SD")
+        result=self.run_stage("final")
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn("Required channel missing: LiloTV.de@SD",result.stdout+result.stderr)
 
     def test_final_rejects_stale_silverline(self):
         self.guide("build/reconciled-de/de.xml.gz",40,silverline_current=False)
