@@ -22,15 +22,18 @@ from verify_deployed_release import download
 
 CANDIDATE_WORKFLOW = "test-live-de-core.yml"
 CANDIDATE_BRANCH = "fix/de-core-independent"
+CANDIDATE_BRANCHES = {CANDIDATE_BRANCH, "repair/arirang-logo-de-release-20261223"}
 
 
-def select_candidate(api, repository, head, wait_minutes=250):
-    query = urlencode({"branch": CANDIDATE_BRANCH, "event": "push", "head_sha": head, "per_page": 100})
+def select_candidate(api, repository, head, wait_minutes=250, branch=CANDIDATE_BRANCH):
+    if branch not in CANDIDATE_BRANCHES:
+        raise ValueError("unapproved DE core candidate branch")
+    query = urlencode({"branch": branch, "event": "push", "head_sha": head, "per_page": 100})
     end = time.monotonic() + wait_minutes * 60
     while True:
         rows = api.get(f"/actions/workflows/{CANDIDATE_WORKFLOW}/runs?{query}")["workflow_runs"]
         matches = [r for r in rows if r.get("head_sha") == head
-                   and r.get("head_branch") == CANDIDATE_BRANCH
+                   and r.get("head_branch") == branch
                    and r.get("event") == "push"
                    and r.get("path") == f".github/workflows/{CANDIDATE_WORKFLOW}"
                    and r.get("repository", {}).get("full_name") == repository
@@ -46,8 +49,8 @@ def select_candidate(api, repository, head, wait_minutes=250):
         time.sleep(20)
 
 
-def verify_candidate(api, repository, head, policy_hash, output, workspace, fetch=download):
-    run = select_candidate(api, repository, head)
+def verify_candidate(api, repository, head, policy_hash, output, workspace, fetch=download, branch=CANDIDATE_BRANCH):
+    run = select_candidate(api, repository, head, branch=branch)
     want = f"epg-live-test-de-core-{run['id']}-{run['run_attempt']}"
     artifacts = api.get(f"/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
     matches = [a for a in artifacts if a["name"] == want and not a["expired"]]
@@ -108,6 +111,7 @@ def verify_candidate(api, repository, head, policy_hash, output, workspace, fetc
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--head", required=True)
+    parser.add_argument("--branch", default=CANDIDATE_BRANCH, choices=sorted(CANDIDATE_BRANCHES))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
@@ -123,7 +127,7 @@ def main():
     foreign = [f["filename"] for f in files if f["filename"].startswith(("epg/", "data/usa", "config/us-epg", "scripts/build_us_epgs", ".github/workflows/update-usa-epg"))]
     if foreign:
         raise ValueError(f"DE core PR contains unrelated product/source changes: {foreign}")
-    report = verify_candidate(api, repository, args.head, policy_digest(Path.cwd()), args.output, args.workspace)
+    report = verify_candidate(api, repository, args.head, policy_digest(Path.cwd()), args.output, args.workspace, branch=args.branch)
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print("DE core exact-head artifact and all retained public products verified; no publication performed.")
 

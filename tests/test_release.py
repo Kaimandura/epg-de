@@ -132,11 +132,11 @@ class ReleaseTests(unittest.TestCase):
         paths = self.files([("DE-PLUTO.xml.gz", ["SamsungTVPlus.de.123"], "News")])
         self.assertTrue(audit(paths, [])['errors'])
 
-    def test_magenta_21_required_with_programmes(self):
+    def test_magenta_required_channels_with_programmes(self):
         paths = self.files([("DE-MAGENTA.xml.gz", MAGENTA_REQUIRED, None)])
         self.assertEqual(audit(paths, [])['status'], 'passed')
         guide(paths['DE-MAGENTA.xml.gz'], MAGENTA_REQUIRED[:-1])
-        self.assertTrue(audit(paths, [])['errors'])
+        self.assertIn('DE-MAGENTA.xml.gz: missing/inactive required channel LiloTV.de@SD', audit(paths, [])['errors'])
 
     def test_bad_reference_and_inactive_fail(self):
         path = self.root / 'USA-FAST.xml.gz'

@@ -24,6 +24,10 @@ MASTER_PRESERVE_IDS = {
     "DFBTV.de@HD",
 }
 
+# Preserve both retired receiver variants in source archives when present,
+# but do not require stale or nonexistent data for explicitly detached IDs.
+MASTER_REQUIRED_IDS = MASTER_PRESERVE_IDS - {"SerienPlus.de@HD", "SerienPlus.de@SD"}
+
 
 def cleanup_before_validation(path: Path) -> None:
     if not path.exists():
@@ -357,7 +361,7 @@ def main() -> int:
             )
 
     if args.xml.name == "de.xml" and "publish" in args.xml.parts:
-        for required_id in sorted(MASTER_PRESERVE_IDS):
+        for required_id in sorted(MASTER_REQUIRED_IDS):
             if required_id not in channel_by_id:
                 raise SystemExit(f"Required master channel missing: {required_id}")
             count = programme_counts.get(required_id, 0)

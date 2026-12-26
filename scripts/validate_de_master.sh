@@ -23,20 +23,22 @@ args=(
   --required-display-name "SkyCinemaFeelgood.de@Plus24HD=Sky Cinema Feelgood HD +24"
   --required-active-channel Silverline.de
   --required-contiguous-hours Silverline.de=24
-  --required-active-channel SerienPlus.de@HD
-  --required-active-channel SerienPlus.de@SD
   --required-active-channel OneTerra.de@SD
   --required-active-channel CrimeTime.de@SD
   --required-display-name "Silverline.de=Silverline"
-  --required-display-name "SerienPlus.de@HD=SERIEN+ HD"
-  --required-display-name "SerienPlus.de@SD=SERIEN+"
-  --required-display-name "SerienPlus.de@SD=Serien Plus"
-  --required-display-name "SerienPlus.de@SD=SerienPlus"
   --required-display-name "OneTerra.de@SD=One TERRA"
   --required-display-name "CrimeTime.de@SD=Crime Time"
 )
 
 if [[ "$stage" == final ]]; then
+  # Preserve the repaired receiver IDs from the previous candidate.
+  # The explicitly authorized inactive IDs are detached by
+  # release_policy/reconcile_release; no other receiver is exempted.
+  for cid in \
+    3sat.de@HD ORFIII.at@HD SkySportBundesliga.de@SD TOPSERIEN.de@HD \
+    R9.at@SD XITEHits.nl@Germany LiloTV.de@SD SportdigitalFUSSBALL2.de@HD; do
+    args+=(--required-active-channel "$cid")
+  done
   baseline=""
   if [[ -f epg/de.xml.gz ]]; then
     mkdir -p build/baseline
