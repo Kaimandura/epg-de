@@ -160,7 +160,7 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
             report.append({"channel": cid, "status": "verified", "source": SOURCE, "source_id": sid,
                            "programmes": len(records), "contiguous_until": assessment.contiguous_until.isoformat(),
                            "gaps": 0, "overlaps": 0})
-        except (OSError, ValueError, KeyError, TypeError, ET.ParseError, OverflowError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError, OverflowError, http.client.HTTPException) as exc:
             # These four candidate IDs remain optional. Defer only this exact
             # identity when the source or logo fails, while preserving all others.
             report.append(defer(cid, exc, "deferred_candidate"))
