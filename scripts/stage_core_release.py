@@ -89,7 +89,7 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
         raise ValueError("unrecognized previous release")
     workspace.mkdir(parents=True)
     (workspace/"previous-release.json").write_bytes(previous_bytes)
-    if scope not in {"DE_CORE", "CH"}:
+    if scope not in {"DE_CORE", "CH", "USA", "DE_PROVIDER"}:
         raise ValueError(f"unknown deployment scope: {scope}")
     manifests, paths, current, retained, origins = {}, {}, {}, {}, {}
     scopes = {"DE_CORE": CORE_WORKFLOW, "CH": CH_WORKFLOW}
@@ -97,6 +97,8 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
         if region == scope:
             run = select_run(api.get(f"/actions/workflows/{workflow}/runs?branch=main&status=success&per_page=100")["workflow_runs"],
                              repository, workflow)
+            if region in previous["producers"] and int(run["id"]) < int(previous["producers"][region]["run_id"]):
+                raise ValueError(f"refusing {region} producer rollback")
             manifest = fetch_bundle(api, repository, run, region, workflow, workspace/region, policy_hash)
         elif region in previous["producers"]:
             old = previous["producers"][region]
@@ -105,7 +107,7 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
             if manifest != old:
                 raise ValueError(f"previous {region} manifest not identical to trusted artifact")
         elif region == "DE_CORE":
-            raise ValueError("first CH deployment requires published, independently scoped DE_CORE")
+            raise ValueError("non-core deployment requires published, independently scoped DE_CORE")
         else:
             # CH may not yet be ready; it must not block first DE_CORE release.
             continue
@@ -122,19 +124,32 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
             origins[name] = region
     for region, workflow in OLD_WORKFLOWS.items():
         old = previous["producers"][region]
-        run = api.get(f"/actions/runs/{int(old['run_id'])}")
-        m = fetch_bundle(api, repository, run, region, workflow, workspace/region, old["policy_sha256"])
-        if m != old:
-            raise ValueError(f"previous {region} manifest not identical to trusted artifact")
+        selected = (scope == "USA" and region == "USA") or (scope == "DE_PROVIDER" and region == "DE")
+        if selected:
+            run = select_run(api.get(f"/actions/workflows/{workflow}/runs?branch=main&status=success&per_page=100")["workflow_runs"],
+                             repository, workflow)
+            if int(run["id"]) < int(old["run_id"]):
+                raise ValueError(f"refusing {region} producer rollback")
+            m = fetch_bundle(api, repository, run, region, workflow, workspace/region, policy_hash)
+        else:
+            run = api.get(f"/actions/runs/{int(old['run_id'])}")
+            m = fetch_bundle(api, repository, run, region, workflow, workspace/region, old["policy_sha256"])
+            if m != old:
+                raise ValueError(f"previous {region} manifest not identical to trusted artifact")
+        if selected and region == "DE" and "DE-AMAZON.xml.gz" in old["files"] and "DE-AMAZON.xml.gz" not in m["files"]:
+            raise ValueError("refusing removal of published Amazon product")
         manifests[region] = m
         wanted = ({"DE-PLUTO.xml.gz"} | ({"DE-AMAZON.xml.gz"} if "DE-AMAZON.xml.gz" in m["files"] else set())) if region == "DE" else set(FILES["USA"])
         for name in sorted(wanted):
             candidate = workspace/region/name
-            public = fetch(base + name)
-            if hashlib.sha256(public).hexdigest() != sha256(candidate):
-                raise ValueError(f"retained live bytes differ from trusted artifact: {name}")
+            if selected:
+                current[name] = candidate
+            else:
+                public = fetch(base + name)
+                if hashlib.sha256(public).hexdigest() != sha256(candidate):
+                    raise ValueError(f"retained live bytes differ from trusted artifact: {name}")
+                retained[name] = sha256(candidate)
             paths[name] = candidate
-            retained[name] = sha256(candidate)
             origins[name] = region
     # Retained programmes are structurally checked with the new core, not
     # advertised as freshly verified. In particular cross-scope duplicates
@@ -142,9 +157,15 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
     aliases = []
     for region in manifests:
         aliases.extend(json.loads((workspace/region/"audit.json").read_text())["aliases"])
-    combined = audit(paths, aliases)
+    # Validate active-region identity relationships; retained foreign-country
+    # bytes have already been authenticated and are not newly certified.
+    country = "USA-" if scope == "USA" else "CH-" if scope == "CH" else "DE-"
+    active_paths = {name: path for name, path in paths.items() if name.startswith(country)}
+    combined = audit(active_paths, aliases)
     if combined["status"] != "passed":
-        raise ValueError("combined retained/core identity audit failed: " + json.dumps(combined)[:5000])
+        raise ValueError("active-region identity audit failed: " + json.dumps(combined)[:5000])
+    if not current:
+        raise ValueError("selected scope has no fresh products")
     fresh = check(current, datetime.now(timezone.utc))
     if fetch(base + "release.json") != previous_bytes:
         raise ValueError("public release changed during staging")
@@ -168,7 +189,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
-    parser.add_argument("--scope", choices=["DE_CORE", "CH"], default="DE_CORE")
+    parser.add_argument("--scope", choices=["DE_CORE", "CH", "USA", "DE_PROVIDER"], default="DE_CORE")
     args=parser.parse_args()
     repository=os.environ["GITHUB_REPOSITORY"]
     stage_core(API(repository,os.environ["GH_TOKEN"]),repository,args.output,args.workspace,policy_digest(Path.cwd()),scope=args.scope)

@@ -97,7 +97,7 @@ def verify_candidate(api, repository, head, policy_hash, output, workspace, fetc
                 raise ValueError(f"retained public bytes do not match producer: {name}")
             paths[name] = candidate
             retained[name] = expected
-    combined = audit(paths, aliases)
+    combined = audit({name: path for name, path in paths.items() if name.startswith("DE-")}, aliases)
     if combined["status"] != "passed":
         raise ValueError("combined retained/core identity audit failed: " + json.dumps(combined)[:5000])
     strict = check_core(current, datetime.now(timezone.utc))

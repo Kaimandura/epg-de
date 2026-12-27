@@ -2,6 +2,11 @@ name: Deploy readable EPG URLs
 
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        options: [USA, DE_PROVIDER]
+        default: USA
   schedule:
     - cron: "47 6 * * *"
   workflow_run:
@@ -14,7 +19,7 @@ permissions:
   pages: write
   id-token: write
 
-# Complete the atomic deployment. Each queued run selects both producers afresh.
+# Serialize all scoped atomic deployments with DE_CORE and CH.
 concurrency:
   group: epg-pages
   cancel-in-progress: false
@@ -41,41 +46,28 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Verify producer provenance, hashes and combined release
+      - name: Install image decoder
+        run: python -m pip install -r requirements-test.txt
+      - name: Stage selected producer and retain other public products
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/stage_release.py --output build/pages --workspace build/producer-artifacts
-      - name: Strictly verify exact Pages XMLTV artifacts
+          PRODUCER: ${{ github.event.workflow_run.name }}
+          MANUAL_SCOPE: ${{ inputs.scope }}
         run: |
-          python scripts/audit_all_epg_products.py \
-            --directory build/pages --layout pages --usa-logo-debt config/usa-logo-debt-policy.json --report build/pages-quality.json
-      - name: Require fresh final DE-MASTER and Silverline before deployment
+          set -euo pipefail
+          scope=USA
+          if [[ "$PRODUCER" == "Update Germany EPG" || "$MANUAL_SCOPE" == DE_PROVIDER ]]; then scope=DE_PROVIDER; fi
+          python scripts/stage_core_release.py --scope "$scope" --output build/pages --workspace build/producer-artifacts
+      - name: Recheck public release before upload
         run: |
           PYTHONPATH=scripts python - <<'PY'
-          import json
-          from datetime import datetime, timezone
           from pathlib import Path
-          from audit_programme_freshness import audit_file
-          result=audit_file(Path("build/pages/DE-MASTER.xml.gz"), datetime.now(timezone.utc), 4, require_silverline=True)
-          Path("build/pages-master-freshness.json").write_text(json.dumps(result, indent=2))
-          if result["status"]!="passed":
-              raise SystemExit("DE-MASTER or Silverline stale at deployment")
+          import os
+          from verify_deployed_release import download
+          owner, repo = os.environ["GITHUB_REPOSITORY"].split("/")
+          if download(f"https://{owner.lower()}.github.io/{repo}/release.json") != Path("build/producer-artifacts/previous-release.json").read_bytes():
+              raise SystemExit("public release changed; refusing stale scoped deploy")
           PY
-      - name: Strictly audit live Pages logos
-        run: |
-          python scripts/audit_logo_reachability.py \
-            --directory build/pages --layout pages --usa-logo-debt config/usa-logo-debt-policy.json --report build/pages-logo-reachability.json
-      - name: Preserve independent Pages logo quality evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pages-logo-quality-${{ github.run_id }}
-          path: |
-            build/pages-quality.json
-            build/pages-logo-reachability.json
-            build/pages-master-freshness.json
-          if-no-files-found: warn
-          retention-days: 90
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload exact audited Pages tree

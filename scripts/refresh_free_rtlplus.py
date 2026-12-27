@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import copy
 import http.client
 import zlib
 import io
@@ -16,6 +17,7 @@ from audit_epg_quality import parse_xmltv_time
 from audit_logo_reachability import check_url
 from audit_public_logo_decode import decode_image
 from epg_schedule_quality import assess_schedule
+from refresh_rtlplus_themes import read_public_master
 
 SOURCE = "https://free-epg.de/api/epg/de.xml.gz"
 LOGO = "https://www.waipu.tv/app/uploads/2025/12/"
@@ -114,18 +116,33 @@ def remove_target(root, cid):
             root.remove(node)
 
 
-def refresh(root, now, fetch=download, check_logo=logo_ok):
+def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_public_master):
     if root.tag != "tv" or now.tzinfo is None:
         raise ValueError("expected XMLTV and timezone-aware clock")
     report = []
+    previous = None
+
+    def defer(cid, reason, status):
+        nonlocal previous
+        if previous is None:
+            previous = public_snapshot()
+        known = [c for c in previous.findall("channel") if c.get("id") == cid]
+        if len(known) > 1:
+            raise ValueError(f"{cid}: duplicate published identity")
+        remove_target(root, cid)
+        if known:
+            index = next((i for i,n in enumerate(root) if n.tag == "programme"), len(root))
+            root.insert(index, copy.deepcopy(known[0]))
+            root.extend(copy.deepcopy(p) for p in previous.findall("programme") if p.get("channel") == cid)
+            status = "already_published_preserved_for_existing_gate"
+        return {"channel": cid, "status": status, "reason": str(reason)}
+
     try:
         channels, programmes = fetch()
     except (OSError, EOFError, ValueError, ET.ParseError, StopIteration, http.client.HTTPException, zlib.error) as exc:
         # A failed optional source cannot fail the main producer. Do not retain
         # unverified staging data of these new, separately admitted candidates.
-        for cid in THEMES:
-            remove_target(root, cid)
-        return [{"channel": cid, "status": "deferred_source", "reason": str(exc)} for cid in THEMES]
+        return [defer(cid, exc, "deferred_source") for cid in THEMES]
     for cid, (sid, _, name, icon) in THEMES.items():
         try:
             records, assessment = verified(cid, channels, programmes, now)
@@ -146,8 +163,7 @@ def refresh(root, now, fetch=download, check_logo=logo_ok):
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError, OverflowError) as exc:
             # These four candidate IDs remain optional. Defer only this exact
             # identity when the source or logo fails, while preserving all others.
-            remove_target(root, cid)
-            report.append({"channel": cid, "status": "deferred_candidate", "reason": str(exc)})
+            report.append(defer(cid, exc, "deferred_candidate"))
     return report
 
 
