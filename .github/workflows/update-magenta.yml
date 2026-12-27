@@ -78,6 +78,13 @@ jobs:
       - name: Build Magenta programme data independently
         run: |
           python scripts/build_epg.py --epg-root upstream/epg --candidates build/candidates.json             --output build/publish/magenta-input.xml --coverage build/publish/coverage.csv             --days 7 --rounds 3 --min-programmes 4 --workers 3 --batch-size 40             --grab-timeout-seconds 180 --overall-timeout-seconds 5400
+      - name: Individually repair two existing receiver candidates
+        run: |
+          set -euo pipefail
+          mkdir -p build/baseline
+          curl --retry 2 -fsSL https://kaimandura.github.io/epg-de/release.json -o build/baseline/release.json
+          curl --retry 2 -fsSL https://kaimandura.github.io/epg-de/DE-MAGENTA.xml.gz -o build/baseline/magenta.xml.gz
+          python scripts/refresh_magenta_candidates.py --master build/publish/magenta-input.xml --baseline build/baseline/magenta.xml.gz --release-manifest build/baseline/release.json --epg-root upstream/epg --report build/magenta-candidate-refresh.json
       - name: Normalize, export and enrich only Magenta
         run: |
           python scripts/export_platform_epgs.py --master build/publish/magenta-input.xml             --candidates build/candidates.json --config config/platforms.json             --output-dir build/platforms --report build/platform-coverage.csv --only-platform magenta
@@ -87,11 +94,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/baseline
-          curl --retry 2 -fsSL https://kaimandura.github.io/epg-de/DE-MAGENTA.xml.gz -o build/baseline/magenta.xml.gz
           gzip -dc build/baseline/magenta.xml.gz > build/baseline/magenta.xml
           python scripts/validate_epg.py --skip-pre-validation-cleanup build/validated/magenta.xml             --gzip build/validated/magenta.xml.gz --min-channels 150 --min-programmes 10000             --require-display-names --baseline build/baseline/magenta.xml             --min-baseline-programme-ratio 0.60 --min-baseline-active-channel-ratio 0.70
           python scripts/reconcile_release.py --region MAGENTA --source build/validated --output build/reconciled --baseline build/baseline
+          python scripts/refresh_magenta_candidates.py --baseline build/baseline/magenta.xml.gz --verify-retained build/reconciled/magenta.xml.gz
           python scripts/audit_programme_freshness.py --region MAGENTA --directory build/reconciled --report build/magenta-freshness.json
+      - name: Check both receiver candidates independently
+        run: |
+          python -m pip install -r requirements-test.txt
+          python scripts/refresh_magenta_candidates.py --baseline build/baseline/magenta.xml.gz --audit-candidates build/reconciled/magenta.xml.gz --report build/magenta-individual-gates.json
       - name: Seal and strictly decode every Magenta logo
         run: |
           set -euo pipefail
@@ -120,6 +131,8 @@ jobs:
         with:
           name: magenta-quality-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
+            build/magenta-individual-gates.json
+            build/magenta-candidate-refresh.json
             build/magenta-freshness.json
             build/magenta-final-audit.json
             build/reconciled/*.json

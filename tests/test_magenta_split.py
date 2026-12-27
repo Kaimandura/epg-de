@@ -132,3 +132,71 @@ class SplitTests(TestCase):
         c={cid:[{"attrs":{"site":"www.magenta.tv"}}] for cid in MAGENTA_REQUIRED}
         c["Native.de"]=[{"attrs":{"site":"teleboy.ch"}}]
         self.assertEqual(set(select(c,{"rules":[{"site":"www.magenta.tv"}]})),set(MAGENTA_REQUIRED))
+
+class IndividualCandidateTests(TestCase):
+    def make_tree(self, ids, now, hours):
+        from datetime import timedelta
+        root=ET.Element("tv")
+        for cid in ids:
+            c=ET.SubElement(root,"channel",id=cid)
+            ET.SubElement(c,"display-name").text=cid
+            for i in range(hours):
+                p=ET.SubElement(root,"programme",channel=cid,
+                    start=(now+timedelta(hours=i)).strftime("%Y%m%d%H%M%S %z"),
+                    stop=(now+timedelta(hours=i+1)).strftime("%Y%m%d%H%M%S %z"))
+                ET.SubElement(p,"title").text=f"Real fixture {i}"
+        return root
+
+    def test_missing_top_serien_preserved_from_adequate_baseline_only(self):
+        from datetime import datetime, timezone
+        from refresh_magenta_candidates import TARGETS, repair
+        now=datetime(2026,12,27,12,tzinfo=timezone.utc)
+        other="Other.de"
+        source=self.make_tree([TARGETS[1],other],now,18)
+        baseline=self.make_tree(TARGETS,now,18)
+        other_before=[ET.tostring(p) for p in source.findall("programme") if p.get("channel")==other]
+        calls=[]
+        def empty_refresh(candidate, _now, _epg):
+            calls.extend(c.get("id") for c in candidate.findall("channel"))
+            return []
+        rows=repair(source,baseline,now,Path("."),refresh_source=empty_refresh)
+        self.assertEqual(calls,[TARGETS[0]])
+        self.assertEqual(rows[0]["status"],"retained_verified_public_records")
+        self.assertEqual(rows[1]["status"],"current_or_verified_source")
+        self.assertEqual([ET.tostring(p) for p in source.findall("programme") if p.get("channel")==other],other_before)
+        self.assertEqual([ET.tostring(p) for p in source.findall("programme") if p.get("channel")==TARGETS[0]],
+                         [ET.tostring(p) for p in baseline.findall("programme") if p.get("channel")==TARGETS[0]])
+
+    def test_expired_baseline_does_not_pass_or_get_retimed(self):
+        from datetime import datetime, timezone, timedelta
+        from refresh_magenta_candidates import TARGETS, repair
+        now=datetime(2026,12,27,12,tzinfo=timezone.utc)
+        source=self.make_tree([TARGETS[1]],now,18)
+        baseline=self.make_tree(TARGETS,now-timedelta(days=2),18)
+        rows=repair(source,baseline,now,Path("."),refresh_source=lambda *_:[])
+        self.assertEqual(rows[0]["status"],"deferred_no_adequate_schedule")
+        self.assertNotIn(TARGETS[0],[c.get("id") for c in source.findall("channel")])
+        self.assertEqual(rows[1]["status"],"current_or_verified_source")
+
+    def test_verified_fresh_source_preferred_over_old_records(self):
+        from datetime import datetime, timezone
+        from refresh_magenta_candidates import TARGETS, repair
+        now=datetime(2026,12,27,12,tzinfo=timezone.utc)
+        source=self.make_tree([TARGETS[1]],now,18)
+        baseline=self.make_tree(TARGETS,now,18)
+        def new_refresh(candidate, *_):
+            candidate.extend(self.make_tree([TARGETS[0]],now,24).findall("programme"))
+            return [{"status":"verified"}]
+        rows=repair(source,baseline,now,Path("."),refresh_source=new_refresh)
+        self.assertEqual(rows[0]["status"],"current_or_verified_source")
+        self.assertEqual(rows[0]["programmes"],24)
+
+    def test_logo_failure_does_not_hide_other_candidate_result(self):
+        from datetime import datetime, timezone
+        from refresh_magenta_candidates import TARGETS, audit_candidates
+        now=datetime(2026,12,27,12,tzinfo=timezone.utc)
+        root=self.make_tree(TARGETS,now,18)
+        for node in root.findall("channel"):
+            ET.SubElement(node,"icon",src="https://example.test/"+node.get("id"))
+        results=audit_candidates(root,now,logo_check=lambda url:{"ok":TARGETS[1] not in url})
+        self.assertEqual([x["status"] for x in results],["passed","failed"])

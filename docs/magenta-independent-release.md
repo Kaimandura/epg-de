@@ -25,3 +25,5 @@ For the migration PR, exact-head live test-only artifacts from both producers
 are authenticated and roundtripped before merge. This migration proof
 requires both producer paths to work once. Subsequent production updates are
 independently triggered and do not wait for the other producer.
+
+Rennsteig.TV and Top Serien HD are individually evaluated before sealing the independent Magenta bundle. Top Serien uses the verified exact Teleboy identity before falling back to still-adequate unmodified previously published records, authenticated by the public release manifest. Rennsteig.TV uses the public TLM logo. Each candidate gets a separate schedule and decoded-logo result; the complete product must still pass continuity, freshness and integrity checks. An unusable candidate is not silently removed; if no valid retained records exist, the current public file stays unchanged.

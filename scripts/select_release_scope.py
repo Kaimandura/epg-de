@@ -36,6 +36,8 @@ MAGENTA_SPLIT_PATHS = frozenset({
     "scripts/stage_core_release.py",
     "scripts/stage_split_release.py",
     "scripts/select_magenta_candidates.py",
+    "scripts/refresh_magenta_candidates.py",
+    "config/logo-overrides.json",
     "scripts/select_release_scope.py",
     "scripts/verify_magenta_split_candidate.py",
     "tests/test_magenta_split.py",
