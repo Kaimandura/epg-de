@@ -1,0 +1,24 @@
+name: Isolated RTL FAST four-channel admission
+on:
+  push:
+    branches: [feature/rtlplus-four-admission]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install logo decoder
+        run: python -m pip install Pillow
+      - name: Test independent admission and source failure
+        run: python -m unittest discover -s tests -p test_free_rtlplus_admission.py -v
+      - name: Verify live source schedules and all four original logos
+        run: python scripts/refresh_free_rtlplus.py
