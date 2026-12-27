@@ -34,6 +34,15 @@ TELEBOY = {
 }
 XITE = 'XITEHits.nl@Germany'
 XITE_GRID = '68965c76e4a79cd0c3f845da'
+# 27 Dec 2026: exact Plex upstream US-grid identities verified with the
+# 52077339856 priority artifact. Grjngo's 9 exact timed titles match; FIFA+
+# Roku timestamps round Plex's seconds to minutes and match match content.
+# Use intact daily grid responses, not fabricated stitches or clipped records.
+PLEX_EXACT = {
+    'FIFAPlus.uk@UnitedStates': '66628d4a8dfc36b8c8a399c4',
+    'GrjngoWesternMovies.de@SD': '63489a771159f6a5ce819b7b',
+}
+
 
 
 def get(url, headers):
@@ -95,6 +104,25 @@ def parse_plex(payload, cid):
     return deduplicate(records)
 
 
+def best_plex_daily(cid, grids, now):
+    """Select the strongest adequate conflict-free contiguous day response."""
+    days = sorted(grids)
+    choices = []
+    for i, first in enumerate(days):
+        records = []
+        for j in range(i, len(days)):
+            if days[j] != first + timedelta(days=j-i):
+                break
+            records.extend(grids[days[j]])
+            candidate = deduplicate(records)
+            assessment = evaluate(cid, candidate, now)
+            if assessment.adequate:
+                choices.append((assessment.rank, candidate))
+    if not choices:
+        raise ValueError('no adequate conflict-free exact Plex daily grid')
+    return max(choices, key=lambda x:x[0])[1]
+
+
 def refresh(root, now, epg_root, download=get):
     current = defaultdict(list)
     for p in root.findall('programme'):
@@ -138,6 +166,28 @@ def refresh(root, now, epg_root, download=get):
             entry['source'] = url
             data = download(url, {'x-teleboy-apikey': key.group(1), 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'})
             replace(cid, parse_teleboy(data, cid, sid, label), entry)
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as exc:
+            failure(entry, exc)
+    for cid, grid in PLEX_EXACT.items():
+        if not needs(cid):
+            continue
+        entry = {'channel': cid, 'site': 'plex.tv', 'site_id': grid}
+        report.append(entry)
+        try:
+            exact_mapping(epg_root / 'sites/plex.tv/plex.tv_us.channels.xml', cid, grid, 'en')
+            day = now.astimezone(timezone.utc).date()
+            grids, sources, errors = {}, [], []
+            for delta in (-1, 0, 1, 2):
+                wanted = day + timedelta(days=delta)
+                url = 'https://epg.provider.plex.tv/grid?' + urlencode({'channelGridKey': grid, 'date': str(wanted)})
+                sources.append(url)
+                try:
+                    grids[wanted] = parse_plex(download(url, {'x-plex-provider-version': '7.2',
+                                            'Accept': 'application/json'}), cid)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    errors.append({'date': str(wanted), 'error': str(exc)})
+            entry.update(sources=sources, source_errors=errors)
+            replace(cid, best_plex_daily(cid, grids, now), entry)
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as exc:
             failure(entry, exc)
     if needs(XITE):

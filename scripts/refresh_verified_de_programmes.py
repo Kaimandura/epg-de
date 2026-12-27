@@ -10,6 +10,7 @@ import argparse
 from collections import defaultdict
 import copy
 import gzip
+import html as html_module
 import io
 import json
 import re
@@ -30,6 +31,8 @@ CLUB_SERVICE = 'https://lezapptv.fr/index.php/chaine/clubbingtv#broadcastservice
 XUMO_CHANNEL = 99991331
 SPORTDIGITAL = 'SportdigitalFUSSBALL2.de@HD'
 SPORTDIGITAL_URL = 'https://start.sportdigital.de/tvprogramm/sdf2'
+KRONE = 'kronetv.at@SD'
+KRONE_URL = 'https://tvgid.at/channels/krone-tv'
 
 
 def fetch(url: str) -> bytes:
@@ -237,6 +240,75 @@ def refresh_sportdigital(root, now, download=fetch):
     return [entry]
 
 
+def parse_krone(data):
+    """Read TVGid's explicit Austrian service timestamps and durations.
+
+    Verified 27 Dec 2026: 34 identical UTC start/stop/title records against
+    the Sky candidate 17963273685. The source gives the UTC programme slug,
+    local display start/stop and duration; all must independently agree.
+    """
+    raw = data.decode('utf-8')
+    metadata = JsonLd()
+    metadata.feed(raw)
+    services = [d for d in metadata.documents if isinstance(d, dict)
+                and d.get('@type') == 'BroadcastService']
+    if (len(services) != 1 or services[0].get('url') != KRONE_URL
+            or services[0].get('name') != 'krone.tv'
+            or services[0].get('areaServed') != 'AT'
+            or services[0].get('inLanguage') != 'de-AT'):
+        raise ValueError('Krone exact Austrian service identity mismatch')
+    records = []
+    zone = ZoneInfo('Europe/Vienna')
+    for card in re.split(r'<div class="relative flex gap-4[^"]*">', raw)[1:]:
+        a = re.search(r'<a [^>]*href="/program/[^"]*-(\d{4}-\d{2}-\d{2})-(\d{4})"[^>]*>(.*?)</a>',
+                      card, re.S)
+        times = re.findall(r'<div class="font-mono[^"]*"[^>]*>(\d{2}:\d{2})</div>', card)
+        duration = re.search(r'<span>(\d+)<!-- -->\s*<!-- -->Min\.</span>', card)
+        if not a or len(times) != 2 or not duration:
+            raise ValueError('missing Krone source programme timestamp or duration')
+        start = datetime.strptime(a[1]+a[2], '%Y-%m-%d%H%M').replace(tzinfo=timezone.utc)
+        minutes = int(duration[1])
+        if minutes <= 0 or minutes > 24*60:
+            raise ValueError('invalid Krone source duration')
+        stop = start + timedelta(minutes=minutes)
+        if (start.astimezone(zone).strftime('%H:%M') != times[0]
+                or stop.astimezone(zone).strftime('%H:%M') != times[1]):
+            raise ValueError('Krone UTC and displayed wall-clock timestamps disagree')
+        title = html_module.unescape(re.sub(r'<[^>]+>', '', a[3])).strip()
+        records.append(programme(KRONE, start.isoformat(), stop.isoformat(), title))
+    if not records:
+        raise ValueError('empty exact Krone schedule')
+    return deduplicate(records)
+
+
+def refresh_krone(root, now, download=fetch):
+    if len([c for c in root.findall('channel') if c.get('id') == KRONE]) != 1:
+        return []
+    old = [p for p in root.findall('programme') if p.get('channel') == KRONE]
+    baseline = evaluate(KRONE, old, now)
+    if baseline.adequate and baseline.contiguous_until >= now + timedelta(hours=6):
+        return []
+    day = now.astimezone(ZoneInfo('Europe/Vienna')).date()
+    urls = [f'{KRONE_URL}?date={day+timedelta(days=n)}' for n in (0, 1)]
+    entry = {'channel': KRONE, 'sources': urls, 'old_programmes': len(old)}
+    try:
+        # Two complete dated grids; no stretching or synthetic off-air record.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(download, urls))
+        candidate = deduplicate([p for response in responses for p in parse_krone(response)])
+        assessment = evaluate(KRONE, candidate, now)
+        if not assessment.adequate or assessment.rank <= baseline.rank:
+            raise ValueError(f'Krone source not adequate or better: {assessment}')
+        for p in old:
+            root.remove(p)
+        root.extend(candidate)
+        entry.update(status='replaced_by_verified_source', programmes=len(candidate),
+                     contiguous_until=assessment.contiguous_until.isoformat())
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        entry.update(status='kept_existing_for_final_gate', reason=str(exc))
+    return [entry]
+
+
 def deduplicate(records):
     # Only genuinely identical source records may be collapsed. Distinct,
     # contradictory overlapping records are rejected by assess_schedule.
@@ -389,6 +461,7 @@ def main():
     now = datetime.now(timezone.utc)
     result = refresh(root, now)
     result.extend(refresh_sportdigital(root, datetime.now(timezone.utc)))
+    result.extend(refresh_krone(root, datetime.now(timezone.utc)))
     result.extend(refresh_epgshare(root, datetime.now(timezone.utc), json.loads(args.overrides.read_text())))
     temp = args.master.with_suffix('.verified-tmp.xml')
     ET.ElementTree(root).write(temp, encoding='utf-8', xml_declaration=True)

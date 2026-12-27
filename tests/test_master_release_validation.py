@@ -25,6 +25,9 @@ REQUIRED = {
     "XITEHits.nl@Germany": "XITE Hits",
     "LiloTV.de@SD": "Lilo TV",
     "SportdigitalFUSSBALL2.de@HD": "SPORTDIGITAL FUSSBALL 2",
+    "FIFAPlus.uk@UnitedStates": "FIFA+",
+    "GrjngoWesternMovies.de@SD": "Grjngo - Western Movies",
+    "kronetv.at@SD": "krone.tv",
 }
 
 class MasterReleaseValidation(unittest.TestCase):
