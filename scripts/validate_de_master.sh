@@ -37,7 +37,7 @@ if [[ "$stage" == final ]]; then
   for cid in \
     3sat.de@HD ORFIII.at@HD SkySportBundesliga.de@SD TOPSERIEN.de@HD \
     R9.at@SD XITEHits.nl@Germany LiloTV.de@SD SportdigitalFUSSBALL2.de@HD \
-    FIFAPlus.uk@UnitedStates GrjngoWesternMovies.de@SD kronetv.at@SD; do
+    FIFAPlus.uk@UnitedStates GrjngoWesternMovies.de@SD kronetv.at@SD XITEHits.nl@US WELT.de@SD; do
     args+=(--required-active-channel "$cid")
   done
   baseline=""

@@ -6,13 +6,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch, MagicMock
 import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "ops"))
-from de_core_watchdog import CORE_FILES, candidate_needed, decide, public_health
+from de_core_watchdog import CORE_FILES, candidate_needed, decide, public_health, dispatch
 
 NOW = datetime(2026, 12, 27, 8, tzinfo=timezone.utc)
 REPO = "owner/repo"
@@ -33,6 +34,18 @@ def public(status="passed", forecast="passed", integrity=True, run=5):
 class WatchdogDecisions(unittest.TestCase):
     def action(self, state, producer=(), deploy=(), candidate=None, check=None):
         return decide(state, list(producer), list(deploy), candidate, check, NOW)[0]
+
+    def test_deploy_dispatch_pins_exact_producer(self):
+        response=MagicMock()
+        response.__enter__.return_value.status=204
+        with patch("de_core_watchdog.urlopen",return_value=response) as opened:
+            dispatch(REPO,"fake-token","deploy",42,2)
+        request=opened.call_args.args[0]
+        self.assertTrue(request.full_url.endswith("/deploy-de-core-pages.yml/dispatches"))
+        self.assertEqual(json.loads(request.data),{"ref":"main","inputs":{
+            "scope":"DE_CORE","producer_run_id":"42","producer_attempt":"2"}})
+        with self.assertRaises(ValueError):
+            dispatch(REPO,"fake-token","deploy",42,None)
 
     def test_healthy_public_no_redundant_dispatch(self):
         self.assertEqual(self.action(public(), [row(5)], candidate=row(5)), "none")

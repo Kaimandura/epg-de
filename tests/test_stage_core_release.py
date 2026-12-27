@@ -4,13 +4,14 @@ import io
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from release_policy import FILES, RELEASE_SCOPES, MAGENTA_REQUIRED
 from release_bundle import seal
-from stage_core_release import stage_core
+from stage_core_release import stage_core, await_successful_producer, CORE_WORKFLOW
 from test_de_core_scope import guide
 
 REPO="owner/repo"
@@ -68,6 +69,28 @@ class StageCoreTests(unittest.TestCase):
         return stage_core(self.api,REPO,self.root/"out",self.root/"workspace","new",
                           fetch=kwargs.pop("fetch",self.public.__getitem__),
                           check=kwargs.pop("check",lambda paths,now: {"scope":sorted(paths)}),**kwargs)
+    def test_wait_for_exact_successful_producer_before_stage(self):
+        run=self.api.data["/actions/runs/3"]
+        with patch.object(self.api,"get",side_effect=[
+            {**run,"status":"in_progress","conclusion":None}, run]), patch("stage_core_release.time.sleep") as wait:
+            self.assertEqual(await_successful_producer(self.api,REPO,CORE_WORKFLOW,3,1),run)
+            wait.assert_called_once_with(5)
+
+    def test_dispatch_waiter_refuses_wrong_attempt_and_failed_producer(self):
+        run=self.api.data["/actions/runs/3"]
+        for wrong in ({**run,"run_attempt":2},{**run,"head_branch":"other"},
+                      {**run,"conclusion":"failure"}):
+            with patch.object(self.api,"get",return_value=wrong), self.assertRaises(ValueError):
+                await_successful_producer(self.api,REPO,CORE_WORKFLOW,3,1)
+
+    def test_explicit_successful_run_is_not_lost_to_delayed_list_index(self):
+        run=self.api.data["/actions/runs/3"]
+        self.api.data["/actions/workflows/update-de-core.yml/runs?branch=main&status=success&per_page=100"]={"workflow_runs":[]}
+        kept=self.stage(requested_producer=run)
+        manifest=json.loads((self.root/"out/release.json").read_text())
+        self.assertEqual(manifest["producers"]["DE_CORE"]["run_id"],3)
+        self.assertIn("DE-PLUTO.xml.gz",kept)
+
     def test_scoped_stage_preserves_pluto_and_usa_exactly(self):
         kept=self.stage()
         self.assertEqual(set(kept),{"DE-PLUTO.xml.gz","DE-AMAZON.xml.gz",*FILES["USA"]})

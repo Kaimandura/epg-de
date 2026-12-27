@@ -184,6 +184,42 @@ def check_url(url, timeout=10, retries=4, decode_image=None):
     raise AssertionError("unreachable retry state")
 
 
+def audit_urls(urls, workers=12, decode_image=None, retry_passes=2, retry_pause=20):
+    """Retry only inconclusive endpoints after the entire first pass.
+
+    Upstream 5xx responses may persist for all immediate per-URL retries,
+    then recover. A bounded second sweep requests the exact same URL and
+    fully verifies it again. Permanent failures never become successes,
+    and exhausted transient failures remain release blockers.
+    """
+    pending = sorted(set(urls))
+    results = {}
+    recovered = set()
+    for attempt in range(retry_passes + 1):
+        if not pending:
+            break
+        if attempt:
+            time.sleep(retry_pause * attempt)
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, 24))) as pool:
+            jobs = {pool.submit(check_url, url, decode_image=decode_image): url for url in pending}
+            for job in as_completed(jobs):
+                url = jobs[job]
+                result = job.result()
+                if result["ok"] and attempt:
+                    recovered.add(url)
+                results[url] = result
+        # A terminal Retry-After/429 decision is intentionally not retried
+        # by this sweep: it may represent a cooldown beyond the CI budget.
+        pending = [url for url in pending if not results[url]["ok"]
+                   and results[url].get("retryable")
+                   and results[url].get("reason") in {
+                       "upstream_transient_error", "upstream_gateway_error", "network_error"
+                   }]
+    if recovered:
+        print(f"Recovered {len(recovered)} transient logo failures by exact-URL revalidation", flush=True)
+    return [results[url] for url in sorted(results)]
+
+
 def collect(directory, layout="source"):
     if layout not in {"source", "pages"}:
         raise ValueError(f"unknown XMLTV layout: {layout}")
@@ -233,13 +269,9 @@ def main(decode_image=None):
             usage.setdefault(url, []).append({"channel": cid})
     else:
         usage, missing = collect(args.directory, args.layout)
-    checks = []
-    with ThreadPoolExecutor(max_workers=max(1, min(args.workers, 24))) as pool:
-        futures = {pool.submit(check_url, url, decode_image=decode_image): url for url in usage}
-        for future in as_completed(futures):
-            check = future.result()
-            if not check["ok"]:
-                checks.append({**check, "channels": usage[check["url"]]})
+    checks = [{**check, "channels": usage[check["url"]]}
+              for check in audit_urls(usage, args.workers, decode_image)
+              if not check["ok"]]
     # Stable output is diffable across runs and groups repeated upstream faults.
     checks.sort(key=lambda item: (item["reason"], item["url"]))
     reasons = {}

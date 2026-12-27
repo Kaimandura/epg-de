@@ -117,6 +117,42 @@ class LogoReachabilityTests(unittest.TestCase):
         opened.assert_called_once()
         self.assertEqual(decoded, [(body, "image/png")])
 
+    def test_late_exact_url_retry_recovers_only_transient_endpoint(self):
+        failed = "https://assets.example.org/unavailable.png"
+        good = "https://assets.example.org/good.png"
+        permanent = "https://assets.example.org/missing.png"
+        rate_limited = "https://assets.example.org/limited.png"
+        calls = {}
+        decoder = lambda data, mime: None
+        def probe(url, decode_image=None):
+            self.assertIs(decode_image, decoder)
+            calls[url] = calls.get(url, 0) + 1
+            if url == failed and calls[url] == 1:
+                return {"url": url, "ok": False, "reason": "upstream_transient_error",
+                        "http_status": 503, "retryable": True}
+            if url == permanent:
+                return {"url": url, "ok": False, "reason": "http_error", "http_status": 404}
+            if url == rate_limited:
+                return {"url": url, "ok": False, "reason": "rate_limited",
+                        "http_status": 429, "retryable": True}
+            return {"url": url, "ok": True, "http_status": 200}
+        with patch.object(audit, "check_url", side_effect=probe), patch.object(audit.time, "sleep") as pause:
+            results = {r["url"]: r for r in audit.audit_urls(
+                [failed, good, good, permanent, rate_limited], workers=1, decode_image=decoder)}
+        self.assertEqual(calls, {failed: 2, good: 1, permanent: 1, rate_limited: 1})
+        self.assertTrue(results[failed]["ok"])
+        self.assertFalse(results[permanent]["ok"])
+        self.assertFalse(results[rate_limited]["ok"])
+        pause.assert_called_once_with(20)
+
+    def test_late_retry_exhausted_stays_unverified(self):
+        url = "https://assets.example.org/unavailable.png"
+        error = {"url": url, "ok": False, "reason": "upstream_transient_error",
+                 "http_status": 503, "retryable": True}
+        with patch.object(audit, "check_url", return_value=error) as probe, patch.object(audit.time, "sleep"):
+            self.assertEqual(audit.audit_urls([url]), [error])
+        self.assertEqual(probe.call_count, 3)
+
     def test_duplicate_logo_urls_are_downloaded_and_decoded_once_per_audit(self):
         url = "https://assets.example.org/logo.png"
         xml = (f'<tv><channel id="one"><icon src="{url}"/></channel>'
