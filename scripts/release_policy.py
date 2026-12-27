@@ -65,6 +65,20 @@ DETACHED_MASTER_IDS = frozenset({
     "ClubbingTV.us@Germany",
     "Eurochannel.uk@SD",
     "NovyyMir.ru@SD",
+    # 25 Dec 2026: user approved exactly the eight inactive IDs from
+    # run 51740738734, reconciliation artifact 17832282433.
+    "1FLTV.li@SD",
+    "DW.de@Arabic",
+    "Filmgold.de@HD",
+    "Naruto.us@Germany",
+    "RedBullTV.at@EUMENA",
+    "SpiegelTV.de@HD",
+    "TOPTRUECRIME.de@HD",
+    "TerraMaterWILD.de@German",
+    # 26 Dec 2026: user confirmed both Serien+ variants are no longer
+    # offered and explicitly detached these exact receiver IDs.
+    "SerienPlus.de@HD",
+    "SerienPlus.de@SD",
 })
 
 # These are explicit, reviewed *programme* identities, not name-only aliases.
@@ -148,7 +162,7 @@ def validate_file_set(names, region, extra=()):
         raise ValueError(f'{region}: missing or unexpected release files: {sorted(set(names) ^ required)}')
 MAGENTA_REQUIRED = ["MagentaSport.de@SD", "MagentaTV.de@MSSport",
                     *[f"MagentaTV.de@MyTeamTVSport{i:02d}" for i in range(1, 19)],
-                    "MagentaTV.de@SkySportKompakt1"]
+                    "MagentaTV.de@SkySportKompakt1", "LiloTV.de@SD"]
 
 
 def name_key(value):
@@ -195,6 +209,15 @@ IDs (including US callsigns) are otherwise left intact.
     }
     if cid.casefold() in required_receiver_variants:
         return required_receiver_variants[cid.casefold()]
+    # Receiver-level 3sat/ORF III and Bundesliga feeds are protected after
+    # the exact-head 24 Dec candidate lost known IDs through schedule grouping.
+    # Bundesliga's main channel and numbered event feeds can air identical
+    # programmes temporarily but are not the same receiver identity.
+    receiver = cid.casefold()
+    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd"}:
+        return "receiver:" + receiver
+    if re.fullmatch(r"skysportbundesliga[0-9]*\.de@(?:sd|hd|uhd)", receiver):
+        return "receiver:" + receiver
     suffix = cid.partition("@")[2].casefold()
     suffix = re.sub(r"(?:uhd|fhd|hd|sd|4k)$", "", suffix)
     suffix = {'dach':'de','germany':'de','german':'de','deutsch':'de'}.get(suffix,suffix)
@@ -279,7 +302,7 @@ def inspect(path, label=None, require_active=True):
     if require_active:
         errors.extend(f"{label}: inactive channel {c.id}" for c in channels.values() if not c.count)
     if label == "DE-MAGENTA.xml.gz":
-        errors.extend(f"{label}: missing/inactive required sport {cid}" for cid in MAGENTA_REQUIRED
+        errors.extend(f"{label}: missing/inactive required channel {cid}" for cid in MAGENTA_REQUIRED
                       if cid not in channels or not channels[cid].count)
     return list(channels.values()), errors, {"channels": len(channels), "programmes": count}
 

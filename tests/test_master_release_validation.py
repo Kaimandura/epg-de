@@ -15,10 +15,16 @@ REQUIRED = {
     "SkyCinemaFeelgood.de@HD": "Sky Cinema Feelgood HD",
     "SkyCinemaFeelgood.de@Plus24HD": "Sky Cinema Feelgood HD +24",
     "Silverline.de": "Silverline",
-    "SerienPlus.de@HD": "SERIEN+ HD",
-    "SerienPlus.de@SD": "SERIEN+",
     "OneTerra.de@SD": "One TERRA",
     "CrimeTime.de@SD": "Crime Time",
+    "3sat.de@HD": "3sat HD",
+    "ORFIII.at@HD": "ORF III HD",
+    "SkySportBundesliga.de@SD": "Sky Sport Bundesliga",
+    "TOPSERIEN.de@HD": "Top Serien",
+    "R9.at@SD": "R9 Österreich",
+    "XITEHits.nl@Germany": "XITE Hits",
+    "LiloTV.de@SD": "Lilo TV",
+    "SportdigitalFUSSBALL2.de@HD": "SPORTDIGITAL FUSSBALL 2",
 }
 
 class MasterReleaseValidation(unittest.TestCase):
@@ -37,17 +43,16 @@ class MasterReleaseValidation(unittest.TestCase):
         self.guide("epg/de.xml.gz", 50)
         self.guide("build/validated-input-de/de.xml.gz", 25)
 
-    def guide(self, name, count, silverline_current=True, other_current=True):
+    def guide(self, name, count, silverline_current=True, other_current=True, omit=None):
         root = ET.Element("tv")
         ids = dict(REQUIRED)
+        if omit:
+            ids.pop(omit)
         ids.update({f"Example{i}.de":f"Example channel {i}" for i in range(count-len(ids))})
         start = datetime.now(timezone.utc).replace(minute=0,second=0,microsecond=0)-timedelta(hours=1)
         for cid, display in ids.items():
             c=ET.SubElement(root,"channel",id=cid)
             ET.SubElement(c,"display-name").text=display
-            if cid=="SerienPlus.de@SD":
-                ET.SubElement(c,"display-name").text="Serien Plus"
-                ET.SubElement(c,"display-name").text="SerienPlus"
             stale=(cid=="Silverline.de" and not silverline_current) or (cid=="Example0.de" and not other_current)
             origin=start-timedelta(days=5) if stale else start
             for i in range(8):
@@ -74,6 +79,24 @@ class MasterReleaseValidation(unittest.TestCase):
         result=self.run_stage("final")
         self.assertNotEqual(result.returncode,0)
         self.assertIn("baseline",result.stdout+result.stderr)
+    def test_final_rejects_silently_removed_known_receiver(self):
+        self.guide("build/reconciled-de/de.xml.gz",40,omit="R9.at@SD")
+        result=self.run_stage("final")
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn("Required channel missing: R9.at@SD",result.stdout+result.stderr)
+
+    def test_final_rejects_removed_lilo_tv(self):
+        self.guide("build/reconciled-de/de.xml.gz",40,omit="LiloTV.de@SD")
+        result=self.run_stage("final")
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn("Required channel missing: LiloTV.de@SD",result.stdout+result.stderr)
+
+    def test_final_rejects_removed_sportdigital_fussball_2(self):
+        self.guide("build/reconciled-de/de.xml.gz",40,omit="SportdigitalFUSSBALL2.de@HD")
+        result=self.run_stage("final")
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn("Required channel missing: SportdigitalFUSSBALL2.de@HD",result.stdout+result.stderr)
+
     def test_final_rejects_stale_silverline(self):
         self.guide("build/reconciled-de/de.xml.gz",40,silverline_current=False)
         result=self.run_stage("final")

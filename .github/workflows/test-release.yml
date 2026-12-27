@@ -90,7 +90,7 @@ jobs:
           if-no-files-found: warn
   production-snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/de-core-independent' && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223') && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
     steps:
@@ -104,7 +104,7 @@ jobs:
       - name: Select explicit trusted release scope
         id: scope
         env:
-          IS_DE_CORE: ${{ github.event_name == 'pull_request' && github.head_ref == 'fix/de-core-independent' && github.event.pull_request.head.repo.full_name == github.repository }}
+          IS_DE_CORE: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223') && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           if [[ "$IS_DE_CORE" == true ]]; then
             echo "scope=DE_CORE" >> "$GITHUB_OUTPUT"
@@ -116,9 +116,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BRANCH: ${{ github.head_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          python scripts/verify_core_candidate.py --head "$PR_HEAD" --pull-number "$PR_NUMBER" --output build/core-proof --workspace build/retained --report build/core-approval.json
+          python scripts/verify_core_candidate.py --head "$PR_HEAD" --branch "$PR_BRANCH" --pull-number "$PR_NUMBER" --output build/core-proof --workspace build/retained --report build/core-approval.json
       - uses: actions/upload-artifact@v4
         if: steps.scope.outputs.scope == 'DE_CORE'
         with:

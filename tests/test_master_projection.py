@@ -91,9 +91,9 @@ class MasterProjectionTests(unittest.TestCase):
         self.assertIn(NATIVE, {c.get("id") for c in read(out/"de.xml.gz").findall("channel")})
         self.assertNotIn(AT, {c.get("id") for c in read(out/"samsung.xml.gz").findall("channel")})
 
-    def test_required_serienplus_variants_and_silverline_survive_reconciliation(self):
-        # Actual candidate run 50595460726 merged the two required receiver
-        # IDs when all 381 timed programme titles matched. Both must survive.
+    def test_retired_serienplus_variants_archived_and_silverline_survives(self):
+        # User explicitly retired both IDs on 26 Dec. Their source records
+        # must remain intact in the archive; Silverline remains in Master.
         guide(self.paths[MASTER], [
             (NATIVE, NAME, self.native),
             ("SerienPlus.de@HD", "SERIEN+ HD", self.native),
@@ -105,10 +105,15 @@ class MasterProjectionTests(unittest.TestCase):
         self.assertEqual(report["status"], "passed")
         self.assertEqual(report["audit"]["identity_violations"], [])
         master = read(out / "de.xml.gz")
-        for cid in ("SerienPlus.de@HD", "SerienPlus.de@SD", "Silverline.de"):
-            self.assertEqual(sum(c.get("id") == cid for c in master.findall("channel")), 1)
-            self.assertEqual([p.findtext("title") for p in master.findall("programme")
+        detached = read(out / "detached-master/records.xml.gz")
+        for cid in ("SerienPlus.de@HD", "SerienPlus.de@SD"):
+            self.assertFalse(any(c.get("id") == cid for c in master.findall("channel")))
+            self.assertFalse(any(p.get("channel") == cid for p in master.findall("programme")))
+            self.assertEqual(sum(c.get("id") == cid for c in detached.findall("channel")), 1)
+            self.assertEqual([p.findtext("title") for p in detached.findall("programme")
                               if p.get("channel") == cid], TITLES)
+        self.assertEqual([p.findtext("title") for p in master.findall("programme")
+                          if p.get("channel") == "Silverline.de"], TITLES)
 
     def test_unrelated_quality_duplicates_still_reconcile(self):
         guide(self.paths[MASTER], [
@@ -129,9 +134,21 @@ class MasterProjectionTests(unittest.TestCase):
         # detachment candidates, even when titles match.
         unaffected = ["MovieSphere.us@DE", "MovieSphere.us@UK", "MinecrafTV.us@CA", "RedBullTV.at@SD",
                       "Eurosport1.fr@Germany", "Eurosport2.fr@Germany", "ThePetCollective.us@DE",
-                      "Trailers.es@ES", "XITEHits.nl@DE", "Silverline.de", "SerienPlus.de@SD"]
+                      "Trailers.es@ES", "XITEHits.nl@DE", "Silverline.de", "SportdigitalFUSSBALL2.de@HD"]
         self.assertTrue({"ClubbingTV.us@Germany", "Eurochannel.uk@SD", "NovyyMir.ru@SD"} <= DETACHED_MASTER_IDS)
         unaffected += ["ClubbingTV.us@US", "Eurochannel.uk@HD", "NovyyMir.ru@HD"]
+        # Exact authorization only: the eight inactive IDs from the 25 Dec
+        # candidate are excluded, not the related regional/provider feeds.
+        expected_new = {
+            "1FLTV.li@SD", "DW.de@Arabic", "Filmgold.de@HD",
+            "Naruto.us@Germany", "RedBullTV.at@EUMENA", "SpiegelTV.de@HD",
+            "TOPTRUECRIME.de@HD", "TerraMaterWILD.de@German",
+        }
+        self.assertTrue(expected_new | {"SerienPlus.de@HD", "SerienPlus.de@SD"} <= DETACHED_MASTER_IDS)
+        unaffected += ["DW.de@English", "Naruto.us@US", "Filmgold.de@SD",
+                       "R9.at@SD", "XITEHits.nl@Germany", "3sat.de@HD",
+                       "ORFIII.at@HD", "SkySportBundesliga.de@SD", "TOPSERIEN.de@HD"]
+        self.assertFalse(set(unaffected) & DETACHED_MASTER_IDS)
         affected = sorted(DETACHED_MASTER_IDS)
         guide(self.paths[MASTER], [(cid, cid, self.native) for cid in affected + unaffected])
         source_hash = hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest()
@@ -150,8 +167,8 @@ class MasterProjectionTests(unittest.TestCase):
             original = [ET.tostring(x) for x in source.findall(tag) if x.get(attr) in affected]
             recovered = [ET.tostring(x).strip() for x in detached.findall(tag)]
             self.assertEqual(original, recovered)
-        self.assertEqual(result["detached_master"]["channels"], 19)
-        self.assertEqual(result["detached_master"]["programmes"], 95)
+        self.assertEqual(result["detached_master"]["channels"], 29)
+        self.assertEqual(result["detached_master"]["programmes"], 145)
         self.assertEqual(result["detached_master"]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(result["original_input_programmes"],
                          result["input_programmes"] + result["detached_master"]["programmes"])

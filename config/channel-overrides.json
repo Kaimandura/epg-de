@@ -370,6 +370,197 @@
       "lang": "de",
       "expected_source_name": "Eurosport 2",
       "evidence": "Exact German upstream ID and verified DE1 XMLTV download 2026-12-20; 51 matching UTC intervals and equivalent sports programme titles with Blue Germany feed in run 50636132969. Genuine 14:00–14:45 UTC programme covers final gap. See docs/de-core-source-repairs.md."
+    },
+    {
+      "xmltv_id": "Eurosport1.fr@GermanyHD",
+      "name": "Eurosport 1 HD",
+      "site": "epgshare01.online",
+      "site_id": "DE1#Eurosport.1.de",
+      "lang": "de",
+      "expected_source_name": "Eurosport 1",
+      "evidence": "2026-12-23: exact German DE1 feed; 61 exact UTC intervals and 47 exact titles overlap failed live run 51391057004; genuine missing sports programmes 19:15–00:30 UTC present. Retain alternate source for full coverage."
+    },
+    {
+      "xmltv_id": "Eurosport1.fr@GermanyHD",
+      "name": "Eurosport 1 HD",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Eurosport.1.D.ch",
+      "lang": "de",
+      "expected_source_name": "Eurosport 1 D",
+      "evidence": "2026-12-23: German-language Eurosport 1 D feed, 44 timed intervals overlap original Germany HD from live artifact 17689592620, 54 exact intervals overlap German DE1 (equivalent sports events); original Germany HD off-air 00:30–07:30 UTC also present as source-defined Sendepause. Full contiguous source 58h."
+    },
+    {
+      "xmltv_id": "SkyShowcase.de@SD",
+      "name": "Sky Showcase",
+      "site": "epgshare01.online",
+      "site_id": "DE1#sky.showcase.de",
+      "lang": "de",
+      "expected_source_name": "sky showcase",
+      "evidence": "2026-12-23: German DE1 exact feed, 97 exact timed intervals, 86 identical titles overlap original Blue schedule (artifact 17689592620); missing Bull 17:00–17:45 UTC present; 75h continuous."
+    },
+    {
+      "xmltv_id": "WDRFernsehen.de",
+      "name": "WDR",
+      "site": "epgshare01.online",
+      "site_id": "DE1#WDR.de",
+      "lang": "de",
+      "expected_source_name": "WDR",
+      "evidence": "2026-12-23: German generic WDR main feed, 89 exact timed intervals and 50 exact titles overlap original Blue schedule, including regional block and multiple named Lokalzeit editions; 17:15–17:45 UTC genuine programme restores gap; 74h continuous. No regional ID remap."
+    },
+    {
+      "xmltv_id": "ducktv.sk@SD",
+      "name": "ducktv",
+      "site": "epgshare01.online",
+      "site_id": "CH1#ducktv.ch",
+      "lang": "de",
+      "expected_source_name": "ducktv",
+      "evidence": "2026-12-23: identity proven by 1292 identical UTC start/stop intervals AND identical titles against authentic Blue channel ducktv.sk@SD from artifact 17689592620; complete German-language schedule including original gap, 54h continuous; regional source host does not change canonical channel ID."
+    },
+    {
+      "xmltv_id": "FIFAPlus.uk",
+      "name": "FIFA+",
+      "site": "plex.tv",
+      "site_id": "66628c68346b86608532dbcf",
+      "lang": "en",
+      "expected_source_name": "FIFA+",
+      "evidence": "2026-12-24: iptv-org database feeds.csv marks FIFAPlus.uk English/Global as default=true; exact upstream plex.tv FIFAPlus.uk@English source. Original generic Shahid schedule was only Arabic 'programme schedule unavailable' placeholders, not actual programming. Provider grid direct GET for 24/25 Dec yielded 28 real records, 40h contiguous and no invalid intervals; existing English source independently passed in run 51439758871. Retain the canonical generic ID and reconcile genuine aliases by existing identity policy."
+    },
+    {
+      "xmltv_id": "FIFAPlus.uk",
+      "name": "FIFA+",
+      "site": "i.mjh.nz",
+      "site_id": "Plex/gb#64305451fc3be5947773c339-66628c68346b86608532dbcf",
+      "lang": "en",
+      "expected_source_name": "FIFA+",
+      "evidence": "2026-12-24: exact same global English Plex grid key 66628c68346b86608532dbcf, UK provider metadata; directly downloaded Plex/gb XMLTV 28 contiguous records, 40h coverage; distinct US and regional language variants not merged."
+    },
+    {
+      "xmltv_id": "tagesschau24.de@HD",
+      "name": "tagesschau24 HD",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Tagesschau24.ch",
+      "lang": "de",
+      "expected_source_name": "Tagesschau24",
+      "evidence": "2026-12-24: ARD official programme https://www.ardmediathek.de/tagesschau24/programm/2026-12-24 confirms channel winding down and real broadcaster shutdown notices at 00:00,08:00,14:00,20:00,20:15 CET. CH1 exact same channel's 32 source-defined intervals, incl 08-14,14-20,20-20:15 CET; strict 70h coverage, no overlap. Do not invent programmes after closure."
+    },
+    {
+      "xmltv_id": "AutoMotorogSportTV.no@SD",
+      "name": "auto motor und sport",
+      "site": "epgshare01.online",
+      "site_id": "CH1#auto.motor.und.sport.ch",
+      "lang": "de",
+      "expected_source_name": "auto motor und sport",
+      "evidence": "2026-12-24: Blue catalog ID 1616 explicitly named auto motor und sport (de); 163 exact UTC programme intervals AND identical titles with the current CH1 XMLTV feed, matching prior failed artifact 17751903827. 56h genuine contiguous source coverage. Distinct from Blue ID 1783 auto motor sport; preserve canonical ID."
+    },
+    {
+      "xmltv_id": "AutoMotorogSportTV.no@SD",
+      "name": "auto motor und sport",
+      "site": "epgshare01.online",
+      "site_id": "DE1#Auto.Motor.Sport.de",
+      "lang": "de",
+      "expected_source_name": "Auto Motor Sport",
+      "evidence": "2026-12-24: 213 identical UTC intervals, 165 identical titles with original Blue ID 1616 schedule in failed artifact 17751903827; 76h genuine continuous coverage. Retain separately mapped German channel Blue ID 1783."
+    },
+    {
+      "xmltv_id": "ORFSportPlus.at@SD",
+      "name": "ORF Sport +",
+      "site": "epgshare01.online",
+      "site_id": "CH1#ORF.Sport.+.ch",
+      "lang": "de",
+      "expected_source_name": "ORF Sport +",
+      "evidence": "2026-12-24: exact Blue catalog ID 1889 ORF Sport +; CH1 82 exact UTC intervals and 82 identical titles against failed artifact 17751903827, 57h uninterrupted genuine source schedule; ORF broadcaster official programme confirms missing 08:45–09:45 CET broadcast."
+    },
+    {
+      "xmltv_id": "ORFSportPlus.at@SD",
+      "name": "ORF Sport +",
+      "site": "epgshare01.online",
+      "site_id": "DE1#ORF.SPORT.+.de",
+      "lang": "de",
+      "expected_source_name": "ORF SPORT +",
+      "evidence": "2026-12-24: exact ORF SPORT + German DE1 schedule, 103 shared identical UTC programme intervals, 76h continuous genuine source; official ORF broadcast programme confirms missing current broadcast. No remap of independent HD ID."
+    },
+    {
+      "xmltv_id": "R9.at@SD",
+      "name": "R9 Österreich",
+      "site": "epgshare01.online",
+      "site_id": "CH1#R9.Österreich.ch",
+      "lang": "de",
+      "expected_source_name": "R9 Österreich",
+      "evidence": "2026-12-25: 166 exact UTC intervals and titles matching previous Blue source (artifact 17751797304); 70h uninterrupted genuine source schedule."
+    },
+    {
+      "xmltv_id": "3sat.de@HD",
+      "name": "3sat HD",
+      "site": "epgshare01.online",
+      "site_id": "CH1#3sat.ch",
+      "lang": "de",
+      "expected_source_name": "3sat",
+      "evidence": "2026-12-25: 69 exact UTC intervals and titles matching original Sky 3sat HD from 17751797304; genuine uninterrupted schedule."
+    },
+    {
+      "xmltv_id": "3sat.de@HD",
+      "name": "3sat HD",
+      "site": "epgshare01.online",
+      "site_id": "AT1#3SAT.at",
+      "lang": "de",
+      "expected_source_name": "3SAT",
+      "evidence": "2026-12-25: 74 exact UTC intervals and titles matching original Sky 3sat HD from 17751797304; genuine uninterrupted schedule."
+    },
+    {
+      "xmltv_id": "3sat.de@HD",
+      "name": "3sat HD",
+      "site": "epgshare01.online",
+      "site_id": "DE1#3sat.de",
+      "lang": "de",
+      "expected_source_name": "3sat",
+      "evidence": "2026-12-25: 52 exact UTC intervals and titles matching original Sky 3sat HD from 17751797304; genuine uninterrupted schedule."
+    },
+    {
+      "xmltv_id": "ORFIII.at@HD",
+      "name": "ORF III HD",
+      "site": "epgshare01.online",
+      "site_id": "DE1#ORF.III.de",
+      "lang": "de",
+      "expected_source_name": "ORF III",
+      "evidence": "2026-12-25: 45 exact UTC intervals and titles matching original Sky ORF III HD from 17751797304; genuine uninterrupted schedule."
+    },
+    {
+      "xmltv_id": "TOPSERIEN.de@HD",
+      "name": "Top Serien",
+      "site": "epgshare01.online",
+      "site_id": "DE1#Top.Serien.de",
+      "lang": "de",
+      "expected_source_name": "Top Serien",
+      "evidence": "2026-12-25: 119 exact UTC intervals and titles matching original Teleboy station 610 from 17751797304; genuine uninterrupted schedule."
+    },
+    {
+      "xmltv_id": "SkySportBundesliga.de@SD",
+      "name": "Sky Sport Bundesliga",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Sky.Bundesliga.ch",
+      "lang": "de",
+      "expected_source_name": "Sky Bundesliga",
+      "evidence": "2026-12-25: 11 exact UTC intervals and titles matching original Blue Sky Sport Bundesliga SD (59 source records) from 17751797304; uninterrupted schedule. Do not equate numbered channel 1 or HD based solely on schedules."
+    },
+    {
+      "xmltv_id": "LiloTV.de@SD",
+      "name": "Lilo TV",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Lilo.TV.ch",
+      "lang": "de",
+      "expected_source_name": "Lilo TV",
+      "evidence": "2026-12-26: verified exact upstream CH1 listing and actual XMLTV source; 136 identical UTC start/stop/title records against Blue station 1914 (artifact 17844772696). Actual Echt lecker! broadcast 2026-12-25 11:00–11:30 UTC covers the 11:13:49–11:30 UTC release gap. 149 source records; continuous schedule through 2026-12-29 04:10 UTC. Same German-language feed; keep original receiver ID."
+    }
+  ],
+  "late_refresh_channels": [
+    {
+      "xmltv_id": "SportdigitalFUSSBALL2.de@HD",
+      "name": "SPORTDIGITAL FUSSBALL 2",
+      "site": "epgshare01.online",
+      "site_id": "CH1#SPORTDIGITAL.FUSSBALL.2.ch",
+      "lang": "de",
+      "expected_source_name": "SPORTDIGITAL FUSSBALL 2",
+      "evidence": "2026-12-26: direct CH1 XMLTV contains exact channel and 50 source programmes, 32 exact UTC start/stop/title matches with Blue 2100 (artifact 17913629507). Broadcaster start.sportdigital.de/tvprogramm/sdf2 confirms Sivasspor - Samsunspor 12:30–14:30 CET covering the old gap at 14:26 CET. Continuous through 2026-12-29 05:00 UTC. Direct XMLTV key absent in current iptv-org CH1 catalogue, so only use identity-checked late refresh; never substitute Sportdigital FUSSBALL or Sportdigital1+."
     }
   ]
 }
