@@ -1,0 +1,99 @@
+name: Update product USA_SPORTS
+on:
+  push:
+    branches: [main, feature/independent-epg-addresses]
+    paths: ['scripts/**', 'config/**', '.github/workflows/update-product-usa-sports.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '47 5 * * *'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: epg-product-usa-sports-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  product:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/independent-epg-addresses'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Fetch current USA metadata and FAST identity lists
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build/usa build/usa-baseline
+          mkdir -p build/usa/input/fast build/usa/output build/usa/work
+
+          curl --retry 3 --connect-timeout 15 --max-time 120 -fsSL \
+            https://raw.githubusercontent.com/iptv-org/database/master/data/channels.csv \
+            -o build/usa/input/channels.csv
+          curl --retry 3 --connect-timeout 15 --max-time 120 -fsSL \
+            https://raw.githubusercontent.com/iptv-org/database/master/data/logos.csv \
+            -o build/usa/input/logos.csv
+          curl --retry 3 --connect-timeout 15 --max-time 120 -fsSL \
+            https://iptv-org.github.io/iptv/countries/us.m3u \
+            -o build/usa/input/us.m3u
+
+          for name in us_pluto us_samsung us_plex us_roku us_xumo; do
+            url="https://raw.githubusercontent.com/iptv-org/iptv/master/streams/${name}.m3u"
+            out="build/usa/input/fast/${name}.m3u"
+            if ! curl --retry 2 --connect-timeout 10 --max-time 60 -fsSL "$url" -o "$out"; then
+              rm -f "$out"
+              echo "Optional FAST identity list unavailable: ${name}.m3u"
+            fi
+          done
+
+      - name: Build only sports and its official mapping
+        run: |
+          python scripts/build_us_epgs.py --channels-csv build/usa/input/channels.csv --logos-csv build/usa/input/logos.csv --country-playlist build/usa/input/us.m3u --national-patterns config/us-national-patterns.txt --fast-playlist-dir build/usa/input/fast --config config/us-epg.json --output-dir build/usa/output --report build/usa/usa-coverage.csv --mapping-report build/usa/usa-channel-mapping.csv --unmapped-report build/usa/usa-unmapped-channels.csv --work-dir build/usa/work --only-category sports
+      - name: Enrich and normalize only sports
+        run: |
+          python scripts/enrich_epg_logos.py --channels-csv build/usa/input/channels.csv --logos-csv build/usa/input/logos.csv --report build/usa/logo-coverage.csv build/usa/output/usa-sports.xml
+          python scripts/normalize_tivimate_xmltv.py --coverage build/usa/usa-coverage.csv build/usa/output/usa-sports.xml
+      - name: Validate only USA_SPORTS and preserve its own receiver IDs
+        run: |
+          python scripts/prepare_independent_product.py --scope USA_SPORTS --raw build/usa/output/usa-sports.xml --output build/reconciled --baseline-dir build/public-baseline --base-url https://kaimandura.github.io/epg-de/ --mapping build/usa/usa-channel-mapping.csv --playlist build/usa/input/us.m3u
+      - name: Seal and validate live decoded logos and current programme coverage for USA_SPORTS
+        run: |
+          python -m pip install -r requirements-test.txt
+          test_args=()
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then test_args=(--test-build); fi
+          python scripts/release_bundle.py "${test_args[@]}" --region USA_SPORTS --source build/reconciled --output build/release-product --mapping build/usa/usa-channel-mapping.csv
+          PYTHONPATH=scripts python - <<'PYCODE'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from stage_core_release import check_core
+          files = {p.name:p for p in Path("build/release-product").glob("*.xml.gz")}
+          if len(files)!=1:
+              raise ValueError("single product must contain exactly one XMLTV file")
+          audit=check_core(files, datetime.now(timezone.utc))
+          Path("build/product-audit.json").write_text(json.dumps(audit,indent=2))
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epg-usa-sports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/release-product/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-evidence-usa-sports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/reconciled/*.json
+            build/product-audit.json
+            build/priority/*.json
+          if-no-files-found: warn

@@ -90,7 +90,7 @@ jobs:
           if-no-files-found: warn
   production-snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ (github.head_ref == 'feature/magenta-independent-publication' || github.ref == 'refs/heads/main') && 360 || github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223') && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
+    timeout-minutes: ${{ (github.head_ref == 'feature/magenta-independent-publication' || github.head_ref == 'feature/independent-epg-addresses' || github.ref == 'refs/heads/main') && 360 || github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223') && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
     steps:
@@ -122,6 +122,20 @@ jobs:
           else
             echo "scope=legacy-global" >> "$GITHUB_OUTPUT"
           fi
+      - name: Verify all nine exact-head independent address artifacts
+        if: steps.scope.outputs.scope == 'ADDRESS_SPLIT'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python scripts/verify_independent_address_candidates.py --directory build/address-split --head "$PR_HEAD" --branch "$PR_BRANCH"
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.scope == 'ADDRESS_SPLIT'
+        with:
+          name: address-split-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/address-split/
+          compression-level: 0
+          if-no-files-found: error
       - name: Verify both exact-head independent Magenta and Master producer artifacts
         if: steps.scope.outputs.scope == 'MAGENTA_SPLIT'
         env:
@@ -273,6 +287,14 @@ jobs:
       - name: Verify independent production artifacts and unchanged shared receiver IDs
         if: needs.production-snapshot.outputs.scope == 'MAGENTA_SPLIT'
         run: python scripts/verify_magenta_split_candidate.py --directory build/magenta-split --roundtrip
+      - uses: actions/download-artifact@v4
+        if: needs.production-snapshot.outputs.scope == 'ADDRESS_SPLIT'
+        with:
+          name: address-split-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/address-split
+      - name: Verify all exact single-product artifact roundtrips
+        if: needs.production-snapshot.outputs.scope == 'ADDRESS_SPLIT'
+        run: python scripts/verify_independent_address_candidates.py --directory build/address-split --roundtrip
       - name: Download exact GitHub artifacts and exercise the Pages verifier
         if: needs.production-snapshot.outputs.scope == 'legacy-global'
         env:

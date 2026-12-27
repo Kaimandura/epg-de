@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 from release_bundle import sha256
-from release_policy import FILES, RELEASE_SCOPES, audit, name_key
+from release_policy import FILES, PRODUCT_SCOPES, RELEASE_SCOPES, audit, name_key
 from stage_release import select_run
 
 WORKFLOWS = {
@@ -24,6 +24,8 @@ WORKFLOWS = {
     "USA": "update-usa-epg.yml",
     "CH": "update-ch-master.yml",
 }
+WORKFLOWS.update({scope: "update-product-" + scope.lower().replace("_", "-") + ".yml"
+                  for scope in PRODUCT_SCOPES if scope not in {"MAGENTA","CH"}})
 MASTER = "DE-MASTER.xml.gz"
 MAGENTA = "DE-MAGENTA.xml.gz"
 
@@ -65,7 +67,7 @@ def published_origins(previous):
         origins=dict(previous["product_origins"])
     else:
         origins={}
-        for region in ("DE","DE_CORE","DE_MASTER_CORE","MAGENTA","USA","CH"):
+        for region in ("DE","DE_CORE","DE_MASTER_CORE","USA",*PRODUCT_SCOPES):
             manifest=previous["producers"].get(region)
             if manifest:
                 origins.update({name:region for name in RELEASE_SCOPES[region] if name in manifest["files"]})
@@ -85,7 +87,7 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
     if scope=="DE_CORE":
         scope="DE_MASTER_CORE"
     region="DE" if scope=="DE_PROVIDER" else scope
-    if region not in {"DE","DE_MASTER_CORE","MAGENTA","USA","CH"}:
+    if region not in set(PRODUCT_SCOPES) | {"DE","DE_MASTER_CORE","USA"}:
         raise ValueError("unknown split scope")
     workspace.mkdir(parents=True)
     (workspace/"previous-release.json").write_bytes(previous_bytes)
@@ -101,10 +103,12 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
     wanted=set(RELEASE_SCOPES[region]) & set(manifest["files"])
     if scope=="DE_PROVIDER":
         wanted &= {"DE-PLUTO.xml.gz","DE-AMAZON.xml.gz"}
+    if region not in PRODUCT_SCOPES and any(origins.get(name) in PRODUCT_SCOPES for name in wanted):
+        raise ValueError("grouped publication cannot overwrite individually migrated products")
     if not wanted or (scope=="DE_PROVIDER" and "DE-AMAZON.xml.gz" in origins and "DE-AMAZON.xml.gz" not in wanted):
         raise ValueError("selected scope would remove published products")
     for name in wanted & set(origins):
-        if int(run["id"]) < int(previous["producers"][origins[name]]["run_id"]):
+        if (int(run["id"]),int(run["run_attempt"])) < (int(previous["producers"][origins[name]]["run_id"]),int(previous["producers"][origins[name]]["run_attempt"])):
             raise ValueError("refusing producer rollback: "+name)
     current={name:selected_dir/name for name in wanted}
     retained={}
@@ -133,7 +137,40 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
         paths[name]=candidate
         retained[name]=sha256(candidate)
     old_shared=[]
-    if scope in {"DE_MASTER_CORE","MAGENTA"}:
+    if region in PRODUCT_SCOPES:
+        for name,path in current.items():
+            old_ids={}
+            if name in origins:
+                data=fetch(base+name)
+                old_manifest=previous["producers"][origins[name]]
+                if hashlib.sha256(data).hexdigest()!=old_manifest["files"][name]["sha256"]:
+                    raise ValueError("public product baseline differs from provenance: "+name)
+                old_path=workspace/("previous-"+name)
+                old_path.write_bytes(data)
+                old_ids,new_ids=inventory(old_path),inventory(path)
+                missing=set(old_ids)-set(new_ids)
+                if missing:
+                    raise ValueError("product would lose published IDs: "+repr(sorted(missing)[:20]))
+                for cid in set(old_ids)&set(new_ids):
+                    if not old_ids[cid]&new_ids[cid]:
+                        raise ValueError("receiver identity changed: "+cid)
+            # Other products are not checked for current programmes/logos.
+            # Only exact ID ownership/identity is checked across retained bytes.
+            own_ids=inventory(path)
+            for other,other_path in paths.items():
+                if other==name or other.split("-")[0]!=name.split("-")[0]:
+                    continue
+                other_ids=inventory(other_path)
+                common=set(own_ids)&set(other_ids)
+                if common and name.startswith("USA-"):
+                    raise ValueError("USA category ownership conflict: "+repr(sorted(common)[:20]))
+                if name.startswith("DE-"):
+                    if MASTER not in {name,other} and common-set(old_ids):
+                        raise ValueError("new duplicate across standalone DE providers: "+repr(sorted(common-set(old_ids))[:20]))
+                    for cid in common:
+                        if not own_ids[cid]&other_ids[cid]:
+                            raise ValueError("shared receiver identity conflict: "+cid)
+    if scope in {"DE_MASTER_CORE","MAGENTA","DE_MASTER"}:
         old_inventories={}
         for name in (MASTER,MAGENTA):
             data=fetch(base+name)
@@ -144,9 +181,9 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
             old_path.write_bytes(data)
             old_inventories[name]=inventory(old_path)
         old_shared=verify_magenta_overlap(old_inventories[MASTER],old_inventories[MAGENTA],
-                                          inventory(paths[MASTER]),inventory(paths[MAGENTA]),scope)
+                                          inventory(paths[MASTER]),inventory(paths[MAGENTA]),"DE_MASTER_CORE" if scope=="DE_MASTER" else scope)
     aliases=[]
-    for directory in directories.values():
+    for directory in ([selected_dir] if region in PRODUCT_SCOPES else directories.values()):
         aliases.extend(json.loads((directory/"audit.json").read_text())["aliases"])
     audit_paths=current
     if scope in {"DE_MASTER_CORE","DE_PROVIDER"}:

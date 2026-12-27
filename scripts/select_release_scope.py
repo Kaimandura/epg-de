@@ -46,8 +46,39 @@ MAGENTA_SPLIT_PATHS = frozenset({
     "docs/magenta-independent-release.md",
 })
 
+ADDRESS_SPLIT_PATHS = frozenset({
+    ".github/workflows/deploy-product-pages.yml",
+    ".github/workflows/deploy-de-core-pages.yml",
+    ".github/workflows/deploy-epg-pages.yml",
+    ".github/workflows/update-de-core.yml",
+    ".github/workflows/update-epg.yml",
+    ".github/workflows/update-usa-epg.yml",
+    ".github/workflows/update-magenta.yml",
+    ".github/workflows/watch-de-core-publication.yml",
+    ".github/workflows/test-release.yml",
+    "scripts/stage_core_release.py",
+    "scripts/stage_split_release.py",
+    "scripts/release_policy.py",
+    "scripts/reconcile_release.py",
+    "scripts/audit_programme_freshness.py",
+    "scripts/build_us_epgs.py",
+    "scripts/export_platform_epgs.py",
+    "scripts/export_amazon_epg.py",
+    "scripts/prepare_independent_product.py",
+    "scripts/select_individual_de_candidates.py",
+    "scripts/select_product_deployment.py",
+    "scripts/verify_magenta_split_candidate.py",
+    "scripts/verify_independent_address_candidates.py",
+    "scripts/select_release_scope.py",
+    "tests/test_independent_product_release.py",
+    "docs/independent-addresses.md",
+} | {".github/workflows/update-product-"+scope+".yml" for scope in
+     ("de-master","de-samsung","de-pluto","de-amazon","usa-master","usa-fast","usa-local","usa-sports")})
+
 def select(paths):
     paths = set(paths)
+    if paths <= ADDRESS_SPLIT_PATHS and {".github/workflows/deploy-product-pages.yml","scripts/prepare_independent_product.py"} <= paths:
+        return "ADDRESS_SPLIT"
     if paths <= MAGENTA_SPLIT_PATHS and {".github/workflows/update-magenta.yml",".github/workflows/update-de-core.yml"} <= paths:
         return "MAGENTA_SPLIT"
     if paths and paths <= RTL_PATHS and paths & {"scripts/refresh_free_rtlplus.py", "scripts/refresh_rtlplus_themes.py"}:

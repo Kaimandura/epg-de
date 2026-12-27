@@ -865,6 +865,9 @@ def write_outputs(
             if target_id not in output_ids_by_source[source_id]:
                 output_ids_by_source[source_id].append(target_id)
 
+    # Independent categories retain their own candidates and ignore others,
+    # rather than making their inactive aliases or file size a release gate.
+    published = {cid: row for cid, row in published.items() if row[1] in outputs}
     ids_by_category: dict[str, list[str]] = defaultdict(list)
     for output_id, (_channel, category, _source_id) in published.items():
         ids_by_category[category].append(output_id)
@@ -904,6 +907,8 @@ def write_outputs(
                     continue
                 signature = programme_signature(element)
                 for output_id in output_ids_by_source.get(channel_id, []):
+                    if output_id not in published:
+                        continue
                     _channel, category, _source_id = published[output_id]
                     if not programme_in_window(
                         element,
@@ -1009,6 +1014,7 @@ def main() -> int:
     parser.add_argument("--mapping-report", required=True, type=Path)
     parser.add_argument("--unmapped-report", required=True, type=Path)
     parser.add_argument("--work-dir", required=True, type=Path)
+    parser.add_argument("--only-category", choices=["main","fast","local","sports"])
     args = parser.parse_args()
 
     config = json.loads(args.config.read_text(encoding="utf-8"))
@@ -1019,6 +1025,9 @@ def main() -> int:
     required = {"main", "sports", "local", "fast"}
     if set(outputs) != required:
         raise SystemExit(f"USA config outputs must be exactly {sorted(required)}")
+
+    if args.only_category:
+        outputs = {args.only_category: outputs[args.only_category]}
 
     timeout = int(config.get("request_timeout_seconds", 120))
     retries = int(config.get("download_retries", 3))
@@ -1144,7 +1153,7 @@ def main() -> int:
                 "rejected_malformed_programmes",
             ]
         )
-        for category in ("main", "sports", "local", "fast"):
+        for category in outputs:
             channel_count, programme_count, gzip_size = results[category]
             writer.writerow(
                 [

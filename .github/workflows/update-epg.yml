@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/validated-provider-release'
+    if: github.ref == 'refs/heads/codex/validated-provider-release'
     runs-on: ubuntu-latest
     timeout-minutes: 300
 

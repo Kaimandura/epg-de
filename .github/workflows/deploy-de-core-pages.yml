@@ -4,10 +4,10 @@ on:
     inputs:
       scope:
         type: choice
-        options: [DE_CORE, MAGENTA, CH]
-        default: DE_CORE
+        options: [CH]
+        default: CH
   workflow_run:
-    workflows: [Update Germany core EPG, Update independent Magenta EPG, Update Switzerland master EPG]
+    workflows: [Update Switzerland master EPG]
     types: [completed]
 permissions:
   contents: read
@@ -46,7 +46,7 @@ jobs:
           PRODUCER: ${{ github.event.workflow_run.name }}
           MANUAL_SCOPE: ${{ inputs.scope }}
         run: |
-          scope=DE_MASTER_CORE
+          scope=CH
           if [[ "$PRODUCER" == "Update Switzerland master EPG" || "$MANUAL_SCOPE" == CH ]]; then scope=CH; fi
           if [[ "$PRODUCER" == "Update independent Magenta EPG" || "$MANUAL_SCOPE" == MAGENTA ]]; then scope=MAGENTA; fi
           python scripts/stage_core_release.py --scope "$scope" --output build/pages --workspace build/producer-artifacts

@@ -1,7 +1,7 @@
 name: Update independent Magenta EPG
 on:
   push:
-    branches: [main, feature/magenta-independent-publication]
+    branches: [main, feature/magenta-independent-publication, feature/independent-epg-addresses]
     paths: ['scripts/**', 'config/**', '.github/workflows/update-magenta.yml']
   workflow_dispatch:
   schedule:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   magenta:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/magenta-independent-publication'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/magenta-independent-publication' || github.ref == 'refs/heads/feature/independent-epg-addresses'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
