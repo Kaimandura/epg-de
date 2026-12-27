@@ -254,6 +254,7 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--platform-report", required=True, type=Path)
+    parser.add_argument("--independent", action="store_true", help="Do not finalize unrelated Master input")
     args = parser.parse_args()
 
     master_root = ET.parse(args.master).getroot()
@@ -418,7 +419,8 @@ def main() -> int:
         f"{channel_count} channels, {active_count} active, {programme_count} programmes."
     )
 
-    finalize_master(args.master)
+    if not args.independent:
+        finalize_master(args.master)
     return 0
 
 

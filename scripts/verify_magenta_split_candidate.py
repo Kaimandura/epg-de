@@ -17,7 +17,7 @@ REGIONS=("DE_MASTER_CORE","MAGENTA")
 BRANCH="feature/magenta-independent-publication"
 
 def fetch_candidate(api, repository, branch, head, region, output, policy_hash, wait_seconds=18000):
-    if branch not in {BRANCH,"main"}:
+    if branch not in {BRANCH,"main","feature/independent-epg-addresses"}:
         raise ValueError("unapproved scope candidate branch")
     workflow=WORKFLOWS[region]
     query=urlencode({"branch":branch,"event":"push","head_sha":head,"per_page":100})
@@ -37,7 +37,7 @@ def fetch_candidate(api, repository, branch, head, region, output, policy_hash, 
         if time.monotonic()>=until:
             raise TimeoutError(f"{region}: no completed exact-head producer")
         time.sleep(20)
-    prefix={"DE_MASTER_CORE":"de-master-core","MAGENTA":"magenta"}[region]
+    prefix={"DE_MASTER_CORE":"de-master-core","MAGENTA":"magenta"}.get(region,region.lower().replace("_","-"))
     name=f"epg-{prefix}-{run['id']}-{run['run_attempt']}"
     artifacts=api.get(f"/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
     found=[a for a in artifacts if a["name"]==name and not a["expired"]]

@@ -348,6 +348,7 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--only-platform", action="append", default=[], help="Export only explicitly selected platform products")
+    parser.add_argument("--normalize-only", action="store_true")
     args = parser.parse_args()
 
     master_root = ET.parse(args.master).getroot()
@@ -366,6 +367,10 @@ def main() -> int:
         f"empty_channels_removed={pruned_master_channels}"
     )
 
+    if args.normalize_only:
+        if args.only_platform:
+            raise ValueError("normalize-only cannot export platforms")
+        return 0
     config_payload = json.loads(args.config.read_text(encoding="utf-8"))
     platforms = config_payload.get("platforms", {})
     if not isinstance(platforms, dict) or not platforms:
