@@ -7,8 +7,8 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from refresh_exact_de_providers import parse_teleboy, parse_plex, refresh, XITE, XITE_GRID
-from refresh_verified_de_programmes import evaluate
+from refresh_exact_de_providers import parse_teleboy, parse_plex, refresh, XITE, XITE_GRID, best_plex_daily, PLEX_EXACT
+from refresh_verified_de_programmes import evaluate, programme
 from release_policy import Channel, identity_groups
 from audit_logo_reachability import host_slot, wait_for_host, defer_host, _HOST_NEXT_REQUEST, _HOST_SLOTS_LOCK
 
@@ -32,6 +32,29 @@ class ExactProviderTest(unittest.TestCase):
         rows = parse_plex(data,XITE)
         self.assertEqual(len(rows),2)
         self.assertEqual(rows[1].get('stop'),'20261225020000 +0000')
+
+    def test_plex_uses_intact_adequate_daily_grid_not_overlapping_day(self):
+        cid = 'FIFAPlus.uk@UnitedStates'
+        now = datetime(2026,12,27,8,tzinfo=timezone.utc)
+        day = now.date()
+        good = programme(cid, '2026-12-27T07:00:00+00:00', '2026-12-27T23:00:00+00:00', 'Fixture A')
+        overlap = programme(cid, '2026-12-27T06:00:00+00:00', '2026-12-27T09:00:00+00:00', 'Fixture B')
+        result = best_plex_daily(cid, {day-timedelta(days=1):[overlap],day:[good]},now)
+        self.assertEqual(result,[good])
+        self.assertEqual(good.get('start'),'20261227070000 +0000')
+        with self.assertRaises(ValueError):
+            best_plex_daily(cid,{day:[overlap,good]},now)
+
+    def test_new_plex_exact_id_required_before_refresh(self):
+        cid = 'GrjngoWesternMovies.de@SD'
+        root=ET.fromstring(f'<tv><channel id="{cid}"/></tv>')
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'sites/plex.tv'
+            p.mkdir(parents=True)
+            (p/'plex.tv_us.channels.xml').write_text('<channels/>')
+            report=refresh(root,datetime(2026,12,27,8,tzinfo=timezone.utc),Path(d),
+                           lambda *_:self.fail('unsafe source request'))
+        self.assertEqual(report[0]['status'],'kept_existing_for_final_gate')
 
     def test_provider_refresh_rejects_missing_exact_mapping(self):
         root=ET.fromstring(f'<tv><channel id="{XITE}"/></tv>')

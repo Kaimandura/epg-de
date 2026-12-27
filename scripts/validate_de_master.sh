@@ -36,7 +36,8 @@ if [[ "$stage" == final ]]; then
   # release_policy/reconcile_release; no other receiver is exempted.
   for cid in \
     3sat.de@HD ORFIII.at@HD SkySportBundesliga.de@SD TOPSERIEN.de@HD \
-    R9.at@SD XITEHits.nl@Germany LiloTV.de@SD SportdigitalFUSSBALL2.de@HD; do
+    R9.at@SD XITEHits.nl@Germany LiloTV.de@SD SportdigitalFUSSBALL2.de@HD \
+    FIFAPlus.uk@UnitedStates GrjngoWesternMovies.de@SD kronetv.at@SD; do
     args+=(--required-active-channel "$cid")
   done
   baseline=""

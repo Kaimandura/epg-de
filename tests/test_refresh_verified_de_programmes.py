@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 from refresh_verified_de_programmes import (CLUB, ASYLUM, CLUB_SERVICE, parse_clubbing, parse_xumo, deduplicate, evaluate, programme, refresh, refresh_epgshare,
-    SPORTDIGITAL, SPORTDIGITAL_URL, parse_sportdigital, refresh_sportdigital)
+    SPORTDIGITAL, SPORTDIGITAL_URL, parse_sportdigital, refresh_sportdigital, KRONE, KRONE_URL, parse_krone, refresh_krone)
 
 
 class VerifiedSourcesTest(unittest.TestCase):
@@ -134,3 +134,37 @@ class VerifiedSourcesTest(unittest.TestCase):
         report = refresh_epgshare(root, now, {'late_refresh_channels':[row]}, lambda _:data)
         self.assertEqual(report[0]['status'],'replaced_by_verified_source')
         self.assertEqual(root.find('programme').get('channel'), SPORTDIGITAL)
+
+    def krone_page(self, source=KRONE_URL, duration=360):
+        meta = {'@type':'BroadcastService','name':'krone.tv','url':source,
+                'areaServed':'AT','inLanguage':'de-AT'}
+        card = ('<div class="relative flex gap-4 px-4"><div class="font-mono text-sm">08:00</div>'
+                '<div class="font-mono text-xs">14:00</div>'
+                '<a class="font-semibold" href="/program/fixture-2026-12-27-0700">Fixture</a>'
+                f'<span>{duration}<!-- --> <!-- -->Min.</span></div>')
+        second = ('<div class="relative flex gap-4 px-4"><div class="font-mono text-sm">14:00</div>'
+                  '<div class="font-mono text-xs">23:00</div>'
+                  '<a class="font-semibold" href="/program/fixture2-2026-12-27-1300">Fixture 2</a>'
+                  '<span>540<!-- --> <!-- -->Min.</span></div>')
+        return ('<script type="application/ld+json">'+json.dumps(meta)+'</script>'+card+second).encode()
+
+    def test_krone_exact_identity_and_explicit_time_agreement(self):
+        records=parse_krone(self.krone_page())
+        self.assertEqual(len(records),2)
+        self.assertEqual(records[0].get('start'),'20261227070000 +0000')
+        self.assertEqual(records[0].get('stop'),'20261227130000 +0000')
+        with self.assertRaises(ValueError):
+            parse_krone(self.krone_page(duration=359))
+        with self.assertRaises(ValueError):
+            parse_krone(self.krone_page(source='https://tvgid.at/channels/other'))
+
+    def test_krone_failover_rejects_bad_data_and_keeps_real_times(self):
+        now=datetime(2026,12,27,8,tzinfo=timezone.utc)
+        r=ET.fromstring(f'<tv><channel id="{KRONE}"/></tv>')
+        before=ET.tostring(r)
+        report=refresh_krone(r,now,lambda _:self.krone_page(duration=359))
+        self.assertEqual(report[0]['status'],'kept_existing_for_final_gate')
+        self.assertEqual(ET.tostring(r),before)
+        report=refresh_krone(r,now,lambda _:self.krone_page())
+        self.assertEqual(report[0]['status'],'replaced_by_verified_source')
+        self.assertTrue(evaluate(KRONE,r.findall('programme'),now).adequate)
