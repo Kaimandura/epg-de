@@ -79,6 +79,9 @@ def main():
     reports += free_refresh(new, now, public_snapshot=lambda:old)
     (d/"source-report.json").write_text(json.dumps(reports, indent=2, ensure_ascii=False))
     if {r["channel"] for r in reports if r["status"] == "verified"} != TARGETS:
+        failed = sorted(TARGETS - {r["channel"] for r in reports if r["status"] == "verified"})
+        print("Failed RTL candidates: " + ", ".join(failed), flush=True)
+        print(json.dumps([r for r in reports if r["channel"] in failed], ensure_ascii=False, indent=2), flush=True)
         raise ValueError("one or more exact new candidates did not pass source/logo gate")
     counts = validate(old, new, datetime.now(timezone.utc))
     if download(BASE+"release.json") != release:
