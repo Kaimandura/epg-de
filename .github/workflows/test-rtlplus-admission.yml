@@ -1,0 +1,58 @@
+name: RTL+ independent channel admission
+on:
+  push:
+    branches: [feature/rtlplus-de-master-admission]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-new-channels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Test only new RTL thematic admission
+        run: PYTHONPATH=scripts python -m unittest discover -s tests -p test_rtlplus_themes.py -v
+      - name: Read current public baseline and exact source catalogue
+        run: |
+          set -euo pipefail
+          mkdir -p build/rtl-admission upstream/epg/sites/www.magenta.tv
+          curl --retry 2 --connect-timeout 15 --max-time 120 -fsSL https://kaimandura.github.io/epg-de/DE-MASTER.xml.gz -o build/rtl-admission/public.xml.gz
+          curl --retry 2 --connect-timeout 15 --max-time 60 -fsSL https://raw.githubusercontent.com/iptv-org/epg/master/sites/www.magenta.tv/www.magenta.tv.channels.xml -o upstream/epg/sites/www.magenta.tv/www.magenta.tv.channels.xml
+      - name: Validate only new programme and logo data
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python scripts/refresh_rtlplus_themes.py --master build/rtl-admission/public.xml.gz --output build/rtl-admission/candidate.xml --epg-root upstream/epg > build/rtl-admission/report.json
+          PYTHONPATH=scripts python - <<'PY'
+          import gzip, json, hashlib, xml.etree.ElementTree as ET
+          from pathlib import Path
+          from refresh_rtlplus_themes import THEMES
+          d = Path('build/rtl-admission')
+          with gzip.open(d/'public.xml.gz') as f:
+              old = ET.parse(f).getroot()
+          new = ET.parse(d/'candidate.xml').getroot()
+          def unchanged(root):
+              return [ET.tostring(n) for n in root if n.get('id', n.get('channel')) not in THEMES]
+          a,b = unchanged(old), unchanged(new)
+          assert a == b, 'existing unrelated master records changed'
+          report = json.loads((d/'report.json').read_text())
+          assert {r['channel'] for r in report} == set(THEMES)
+          assert all(r['status'] == 'verified' for r in report), 'new channel still awaiting admission'
+          assert all(sum(c.get('id')==cid for c in new.findall('channel'))==1 for cid in THEMES)
+          proof = {'unchanged_records': len(a), 'unchanged_sha256': hashlib.sha256(b''.join(a)).hexdigest(), 'channels': report}
+          (d/'proof.json').write_text(json.dumps(proof, indent=2))
+          print(json.dumps(proof, indent=2))
+          PY
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: rtlplus-independent-admission-${{ github.run_id }}
+          path: |
+            build/rtl-admission/report.json
+            build/rtl-admission/proof.json
+          if-no-files-found: warn
