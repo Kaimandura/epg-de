@@ -347,6 +347,7 @@ def main() -> int:
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--only-platform", action="append", default=[], help="Export only explicitly selected platform products")
     args = parser.parse_args()
 
     master_root = ET.parse(args.master).getroot()
@@ -370,6 +371,11 @@ def main() -> int:
     if not isinstance(platforms, dict) or not platforms:
         raise ValueError("platform config must contain a non-empty 'platforms' object")
 
+    if args.only_platform:
+        unknown=set(args.only_platform)-set(platforms)
+        if unknown:
+            raise ValueError(f"unknown platform: {sorted(unknown)}")
+        platforms={key:platforms[key] for key in args.only_platform}
     args.output_dir.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
 

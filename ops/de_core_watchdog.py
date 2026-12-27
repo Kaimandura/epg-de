@@ -28,7 +28,7 @@ LEGACY_DEPLOY = "deploy-epg-pages.yml"
 LEAD = timedelta(hours=2)
 GRACE = timedelta(minutes=10)
 COOLDOWN = timedelta(minutes=45)
-CORE_FILES = tuple(RELEASE_SCOPES["DE_CORE"])
+CORE_FILES = tuple(RELEASE_SCOPES["DE_MASTER_CORE"])
 
 
 def timestamp(value):
@@ -67,8 +67,11 @@ def public_health(repository, now, workspace, fetch=download):
         if manifest.get("schema") != 1:
             raise ValueError("unrecognized public manifest")
         result["manifest_readable"] = True
-        producer = manifest["producers"]["DE_CORE"]
-        if (producer.get("repository") != repository or producer.get("region") != "DE_CORE"
+        core_region=manifest["product_origins"]["DE-MASTER.xml.gz"]
+        if core_region not in {"DE_CORE","DE_MASTER_CORE"}:
+            raise ValueError("unexpected public Master producer")
+        producer = manifest["producers"][core_region]
+        if (producer.get("repository") != repository or producer.get("region") != core_region
                 or producer.get("test_only") is not False):
             raise ValueError("public DE_CORE manifest provenance mismatch")
         if not key(producer)[0]:
@@ -76,7 +79,7 @@ def public_health(repository, now, workspace, fetch=download):
         result["producer"] = {"run_id": key(producer)[0], "run_attempt": key(producer)[1]}
         for name in CORE_FILES:
             try:
-                if manifest["product_origins"][name] != "DE_CORE":
+                if manifest["product_origins"][name] != core_region:
                     raise ValueError("unexpected public product origin")
                 expected = producer["files"][name]
                 # Check the receiver URL itself, not only a cache-busted test URL.
@@ -125,7 +128,7 @@ def candidate_health(api, repository, run, workspace, now, policy):
     """
     folder = workspace / "candidate"
     try:
-        fetch_bundle(api, repository, run, "DE_CORE", CORE_WORKFLOW, folder, policy)
+        fetch_bundle(api, repository, run, "DE_MASTER_CORE", CORE_WORKFLOW, folder, policy)
         details = {name: audit_file(folder / name, now, 4, require_silverline=name == "DE-MASTER.xml.gz")
                    for name in CORE_FILES}
         return {"status": "passed" if all(p["status"] == "passed" for p in details.values()) else "failed",

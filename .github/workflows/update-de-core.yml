@@ -2,7 +2,7 @@
 name: Update Germany core EPG
 on:
   push:
-    branches: [main]
+    branches: [main, feature/magenta-independent-publication]
     paths: ['scripts/**', 'config/**', '.github/workflows/update-de-core.yml']
   workflow_dispatch:
   schedule:
@@ -11,11 +11,11 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: epg-de-core-producer
+  group: epg-de-core-producer-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   de:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/magenta-independent-publication'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -190,7 +190,7 @@ jobs:
             --candidates build/candidates.json \
             --config config/platforms.json \
             --output-dir build/publish/platforms \
-            --report build/publish/platform-coverage.csv
+            --report build/publish/platform-coverage.csv --only-platform samsung
 
       - name: Finalize master without Pluto-dependent Amazon export
         run: |
@@ -203,8 +203,7 @@ jobs:
             --logos-csv upstream/database/data/logos.csv \
             --report build/publish/logo-coverage.csv \
             build/publish/de.xml \
-            build/publish/platforms/samsung.xml \
-            build/publish/platforms/magenta.xml
+            build/publish/platforms/samsung.xml
 
       - name: Preserve and remove all Swiss Master records after platform export
         run: |
@@ -264,7 +263,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for provider in samsung magenta; do
+          for provider in samsung; do
             python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
           done
 
@@ -295,56 +294,19 @@ jobs:
             build/validated-input-de/samsung.xml \
             --require-prefix SamsungTVPlus.
 
-          magenta_args=(
-            build/validated-input-de/magenta.xml
-            --gzip build/validated-input-de/magenta.xml.gz
-            --min-channels 150
-            --min-programmes 10000
-            --require-display-names
-            --required-active-channel MagentaSport.de@SD
-            --required-active-channel MagentaTV.de@MyTeamTVSport01
-            --required-active-channel MagentaTV.de@MyTeamTVSport02
-            --required-active-channel MagentaTV.de@MyTeamTVSport03
-            --required-active-channel MagentaTV.de@MyTeamTVSport04
-            --required-active-channel MagentaTV.de@MyTeamTVSport05
-            --required-active-channel MagentaTV.de@MyTeamTVSport06
-            --required-active-channel MagentaTV.de@MyTeamTVSport07
-            --required-active-channel MagentaTV.de@MyTeamTVSport08
-            --required-active-channel MagentaTV.de@MyTeamTVSport09
-            --required-active-channel MagentaTV.de@MyTeamTVSport10
-            --required-active-channel MagentaTV.de@MyTeamTVSport11
-            --required-active-channel MagentaTV.de@MyTeamTVSport12
-            --required-active-channel MagentaTV.de@MyTeamTVSport13
-            --required-active-channel MagentaTV.de@MyTeamTVSport14
-            --required-active-channel MagentaTV.de@MyTeamTVSport15
-            --required-active-channel MagentaTV.de@MyTeamTVSport16
-            --required-active-channel MagentaTV.de@MyTeamTVSport17
-            --required-active-channel MagentaTV.de@MyTeamTVSport18
-            --required-active-channel MagentaTV.de@MSSport
-            --required-active-channel MagentaTV.de@SkySportKompakt1
-          )
-          if [[ -f epg/magenta.xml.gz ]]; then
-            mkdir -p build/baseline
-            gzip -dc epg/magenta.xml.gz > build/baseline/magenta.xml
-            magenta_args+=(
-              --baseline build/baseline/magenta.xml
-              --min-baseline-programme-ratio 0.60
-              --min-baseline-active-channel-ratio 0.70
-            )
-          fi
-          python scripts/validate_epg.py --skip-pre-validation-cleanup "${magenta_args[@]}"
-
       - name: Reconcile independently scoped Germany core and canonical Last Known Good
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/release-input-de
           cp build/validated-input-de/de.xml.gz build/release-input-de/
-          cp build/validated-input-de/{samsung,magenta}.xml.gz build/release-input-de/
-          python scripts/reconcile_release.py --region DE_CORE --source build/release-input-de --output build/reconciled-de --baseline epg
+          cp build/validated-input-de/samsung.xml.gz build/release-input-de/
+          python scripts/reconcile_release.py --region DE_MASTER_CORE --source build/release-input-de --output build/reconciled-de --baseline epg
           bash scripts/validate_de_master.sh final
-          python scripts/audit_programme_freshness.py --region DE_CORE --directory build/reconciled-de --report build/core-seal-freshness.json
-          python scripts/release_bundle.py --region DE_CORE --source build/reconciled-de --output build/release-de
+          python scripts/audit_programme_freshness.py --region DE_MASTER_CORE --directory build/reconciled-de --report build/core-seal-freshness.json
+          test_args=()
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then test_args=(--test-build); fi
+          python scripts/release_bundle.py "${test_args[@]}" --region DE_MASTER_CORE --source build/reconciled-de --output build/release-de
 
       - name: Strict complete DE core logo decoding and continuous freshness
         run: |
@@ -355,7 +317,7 @@ jobs:
           from pathlib import Path
           from stage_core_release import check_core
           files = {path.name: path for path in Path("build/release-de").glob("DE-*.xml.gz")}
-          if set(files) != {"DE-MASTER.xml.gz", "DE-SAMSUNG.xml.gz", "DE-MAGENTA.xml.gz"}:
+          if set(files) != {"DE-MASTER.xml.gz", "DE-SAMSUNG.xml.gz"}:
               raise ValueError("unexpected DE core product set")
           audit = check_core(files, datetime.now(timezone.utc))
           Path("build/de-core-final-audit.json").write_text(json.dumps(audit, indent=2) + "\n")
@@ -380,7 +342,7 @@ jobs:
       - name: Upload immutable Germany producer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: epg-de-core-${{ github.run_id }}-${{ github.run_attempt }}
+          name: epg-de-master-core-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/release-de/
           if-no-files-found: error
           compression-level: 0
@@ -388,7 +350,7 @@ jobs:
 
       - name: Audit continuous programme freshness of reconciled DE products
         if: ${{ !cancelled() }}
-        run: python scripts/audit_programme_freshness.py --region DE_CORE --directory build/reconciled-de --report build/live-de-freshness.json
+        run: python scripts/audit_programme_freshness.py --region DE_MASTER_CORE --directory build/reconciled-de --report build/live-de-freshness.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -31,7 +31,7 @@ OLD_WORKFLOWS = {"DE": "update-epg.yml", "USA": "update-usa-epg.yml"}
 def fetch_bundle(api, repository, run, region, workflow, dest, required_policy):
     if not trusted_run(run, repository, workflow):
         raise ValueError(f"untrusted {region} producer")
-    prefix = "de-core" if region == "DE_CORE" else region.lower()
+    prefix = {"DE_CORE":"de-core", "DE_MASTER_CORE":"de-master-core"}.get(region, region.lower())
     name = f"epg-{prefix}-{run['id']}-{run['run_attempt']}"
     artifacts = api.get(f"/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
     matches = [a for a in artifacts if a["name"] == name and not a["expired"]]
@@ -87,6 +87,10 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
     previous = json.loads(previous_bytes)
     if previous.get("schema") != 1:
         raise ValueError("unrecognized previous release")
+    if scope in {"DE_MASTER_CORE", "MAGENTA"} or {"DE_MASTER_CORE", "MAGENTA"} & set(previous["producers"]):
+        from stage_split_release import stage_split
+        return stage_split(api, repository, output, workspace, policy_hash, fetch, check,
+                           scope, previous_bytes)
     workspace.mkdir(parents=True)
     (workspace/"previous-release.json").write_bytes(previous_bytes)
     if scope not in {"DE_CORE", "CH", "USA", "DE_PROVIDER"}:
@@ -189,7 +193,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
-    parser.add_argument("--scope", choices=["DE_CORE", "CH", "USA", "DE_PROVIDER"], default="DE_CORE")
+    parser.add_argument("--scope", choices=["DE_CORE", "DE_MASTER_CORE", "MAGENTA", "CH", "USA", "DE_PROVIDER"], default="DE_CORE")
     args=parser.parse_args()
     repository=os.environ["GITHUB_REPOSITORY"]
     stage_core(API(repository,os.environ["GH_TOKEN"]),repository,args.output,args.workspace,policy_digest(Path.cwd()),scope=args.scope)
