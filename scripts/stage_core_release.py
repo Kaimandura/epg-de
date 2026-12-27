@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 import shutil
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 import gzip
@@ -20,7 +19,7 @@ from release_bundle import policy_digest, verify, sha256
 from release_policy import FILES, RELEASE_SCOPES, audit
 from audit_all_epg_products import inspect as inspect_product
 from audit_programme_freshness import audit_file
-from audit_logo_reachability import check_url
+from audit_logo_reachability import audit_urls
 from audit_public_logo_decode import decode_image
 from verify_deployed_release import download
 
@@ -63,8 +62,7 @@ def check_core(paths, now):
             root = ET.parse(stream).getroot()
         for channel in root.findall("channel"):
             urls.update(n.get("src") for n in channel.findall("icon") if n.get("src"))
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        logos = list(pool.map(lambda url: check_url(url, decode_image=decode_image), sorted(urls)))
+    logos = audit_urls(urls, workers=12, decode_image=decode_image)
     if any(not entry["ok"] for entry in logos):
         raise ValueError("core live logo audit failed: " + json.dumps([x for x in logos if not x["ok"]])[:5000])
     # Re-evaluate time after network logo checks; an earlier green report
