@@ -1,0 +1,35 @@
+name: Watch Germany core public EPG
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: epg-de-core-publication-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Check real public bytes, forecast expiry and recover independently
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: scripts
+        run: python ops/de_core_watchdog.py --report build/publication-watchdog.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: de-publication-watchdog-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/publication-watchdog.json
+          if-no-files-found: error
+          retention-days: 30

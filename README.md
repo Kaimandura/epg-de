@@ -103,6 +103,35 @@ Die unkomprimierte `de.xml` wird nur wÃ¤hrend des Builds erzeugt und validiert
 
 GitHub Actions aktualisiert den Guide im Fast-Profil alle drei Stunden. Ein wöchentlicher Deep Scan prüft zusätzliche Fallbacks. Änderungen an Workflow, Scripts oder Konfiguration lösen ebenfalls einen Build aus.
 
+## Unabhängige DE-Master-Veröffentlichung und Wiederanlauf
+
+Der produktive DE-Core-Workflow läuft alle acht Stunden; die separate Pages-
+Veröffentlichung folgt einem erfolgreichen Main-Producer. Der zusätzliche
+Workflow `Watch Germany core public EPG` prüft stündlich die tatsächlich
+öffentlich erreichbaren Dateien (DE-MASTER, DE-MAGENTA, DE-SAMSUNG).
+Er vergleicht die Dateihashes mit der öffentlichen Release-Provenienz und
+prüft die lückenlose aktuelle Mindestabdeckung (4 Stunden, Silverline 24
+Stunden) auch mit zwei Stunden Vorlauf.
+
+Wenn ein neuer, erfolgreicher Main-Producer noch nicht öffentlich ausgeliefert
+wurde, kann der Wächter den bestehenden streng validierten DE-Core-Deploy
+erneut anstoßen. Fehlt ein frischer Kandidat oder nähert sich das öffentliche
+Programm seinem Ablauf, fordert er einen neuen DE-Core-Producer an. Laufende
+Builds und Deployments werden nicht abgebrochen oder dupliziert. CH, Pluto,
+Amazon und USA werden weder umgeschrieben noch als frisch bestätigt. Der
+Wächter verfügt nur über Leserechte am Repository und Actions-Schreibrechte
+zum Anstoßen der bereits definierten Workflows; er veröffentlicht selbst
+keine Dateien. Alle bestehenden Qualitäts- und Provenienzprüfungen bleiben
+unverändert.
+
+Der detaillierte JSON-Bericht jedes Laufs heißt
+`de-publication-watchdog-<run>-<attempt>`. Ein abgelaufener oder nicht
+prüfbarer öffentlicher Stand bleibt als Fehler sichtbar, auch wenn ein
+Wiederanlauf gestartet wurde. Manuelle Ausführung: Actions → Watch Germany
+core public EPG → Run workflow (main). GitHub kann geplante Läufe verzögern;
+externe Senderquellen können ausfallen. In diesem Fall bleibt der letzte
+nachweislich gültige Stand erhalten, ohne künstliche Ersatzprogramme.
+
 ## Hinweis
 
 Dieses Repository erzeugt EPG-Daten aus externen Quellen. VerfÃ¼gbarkeit, VollstÃ¤ndigkeit und Nutzungsbedingungen werden durch die jeweiligen Daten- und Programmanbieter bestimmt. Dieses Repository gewÃ¤hrt keine zusÃ¤tzlichen Rechte an fremden Programmdaten.
