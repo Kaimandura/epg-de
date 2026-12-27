@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import io
+import http.client
 import sys
 import unittest
 from pathlib import Path
@@ -52,6 +53,23 @@ class Tests(unittest.TestCase):
         report = refresh(self.root,NOW,fetch=feed,check_logo=check, public_snapshot=lambda:ET.Element("tv"))
         self.assertEqual([r["channel"] for r in report if r["status"]!="verified"],["RTLShine.de"])
         self.unchanged()
+    def test_truncated_logo_response_preserves_existing_and_defers_only_new(self):
+        published=ET.Element("tv")
+        refresh(published,NOW,fetch=feed,check_logo=lambda _:None)
+        for node in list(published):
+            if node.get("id",node.get("channel")) != "RTLShine.de": published.remove(node)
+        def check(url):
+            if "rtlshine" in url or "rtlcomedy" in url:
+                raise http.client.IncompleteRead(b"partial logo")
+        report=refresh(self.root,NOW,fetch=feed,check_logo=check,public_snapshot=lambda:published)
+        states={r["channel"]:r["status"] for r in report}
+        self.assertEqual(states["RTLShine.de"],"already_published_preserved_for_existing_gate")
+        self.assertEqual(states["RTLComedy.de"],"deferred_candidate")
+        self.assertEqual(states["RTLHausGarten.de"],"verified")
+        self.assertEqual(states["AlleswaszaehltClassics.de"],"verified")
+        self.assertEqual([ET.tostring(n) for n in published],[ET.tostring(n) for n in self.root if n.get("id",n.get("channel"))=="RTLShine.de"])
+        self.unchanged()
+
     def test_feed_unavailable(self):
         def fail(): raise OSError("unavailable")
         report=refresh(self.root,NOW,fetch=fail, public_snapshot=lambda:ET.Element("tv"))
