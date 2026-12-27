@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import http.client
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -203,7 +204,7 @@ def refresh(root, now, epg_root, logo_urls, download=fetch_json,
             report.append({'channel': cid, 'source': SOURCE, 'site_id': THEMES[cid][1],
                            'programmes': len(records), 'contiguous_until': assessment.contiguous_until.isoformat(),
                            'gaps': 0, 'overlaps': 0, 'status': 'verified'})
-        except (OSError, ValueError, KeyError, TypeError, ET.ParseError, OverflowError) as exc:
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, ET.ParseError, OverflowError) as exc:
             # Never make an unadmitted new station a release dependency. If it
             # arrived via generic upstream mapping, discard only that staging
             # record. Already public station IDs retain the ordinary strict gate.

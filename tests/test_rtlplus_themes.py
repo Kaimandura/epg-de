@@ -1,3 +1,4 @@
+import http.client
 """Targeted RTL thematic importer tests; no unrelated Master quality audit."""
 import json
 from datetime import datetime, timedelta, timezone
@@ -112,6 +113,21 @@ class RTLPlusThemesTest(unittest.TestCase):
             self.assertEqual([ET.tostring(n) for n in fresh if n.get('id', n.get('channel')) == 'hundkatzemaus.de@SD'], existing)
             self.assertEqual(len(fresh.findall('channel')), 4)
             self.assertEqual(len(fresh.findall('programme')), 217)
+            # HTTPException is not OSError: a chunked response can end mid-body.
+            def truncated(url):
+                q = parse_qs(urlsplit(url).query)
+                if q['byId'][0] == THEMES['hundkatzemaus.de@SD'][1]:
+                    raise http.client.IncompleteRead(b'partial JSON', 42)
+                return fetch(url)
+            for snapshot, expected in ((sample_master(), 'deferred_new_candidate'),
+                                       (public_before, 'already_published_preserved_for_existing_gate')):
+                staged = sample_master()
+                report = refresh(staged, NOW, Path(d), logos, truncated, logo_pass, lambda:snapshot)
+                self.assertEqual([r['status'] for r in report], ['verified', 'verified', expected])
+                self.assertEqual([ET.tostring(n) for n in staged if n.get('id', n.get('channel')) not in THEMES], original)
+                retained = [ET.tostring(n) for n in staged if n.get('id', n.get('channel')) == 'hundkatzemaus.de@SD']
+                self.assertEqual(retained, existing if snapshot is public_before else [])
+
 
 if __name__ == '__main__':
     unittest.main()
