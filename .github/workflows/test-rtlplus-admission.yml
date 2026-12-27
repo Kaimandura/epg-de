@@ -1,7 +1,7 @@
 name: RTL+ independent channel admission
 on:
   push:
-    branches: [feature/rtlplus-de-master-admission]
+    branches: [feature/rtlplus-de-master-admission, feature/rtlplus-release-admission]
   workflow_dispatch:
 permissions:
   contents: read

@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 from refresh_verified_de_programmes import deduplicate, evaluate, programme
 from refresh_rtlplus_themes import refresh as refresh_rtlplus, load_logo_urls
+from refresh_free_rtlplus import refresh as refresh_free_rtlplus
 
 # Source IDs and labels verified against 2026-12-25 Teleboy broadcast responses
 # and upstream exact xmltv_id declarations. The station label is the API label,
@@ -223,6 +224,7 @@ def main():
     report = refresh(root, now, args.epg_root)
     report.extend(refresh_rtlplus(root, now, args.epg_root, load_logo_urls(
         Path(__file__).resolve().parents[1] / "config/rtlplus-theme-logos.json")))
+    report.extend(refresh_free_rtlplus(root, now))
     temp = args.master.with_suffix('.provider-refresh.xml')
     ET.ElementTree(root).write(temp, encoding='utf-8', xml_declaration=True)
     temp.replace(args.master)
