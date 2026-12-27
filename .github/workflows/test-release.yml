@@ -93,6 +93,7 @@ jobs:
     timeout-minutes: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223') && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
+      core_artifact_id: ${{ steps.core_upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -122,6 +123,7 @@ jobs:
           python scripts/verify_core_candidate.py --head "$PR_HEAD" --branch "$PR_BRANCH" --pull-number "$PR_NUMBER" --output build/core-proof --workspace build/retained --report build/core-approval.json
       - uses: actions/upload-artifact@v4
         if: steps.scope.outputs.scope == 'DE_CORE'
+        id: core_upload
         with:
           name: epg-test-de-core-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -198,11 +200,19 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Require exact immutable DE snapshot artifact ID
+        if: needs.production-snapshot.outputs.scope == 'DE_CORE'
+        shell: bash
+        env:
+          SNAPSHOT_ARTIFACT_ID: ${{ needs.production-snapshot.outputs.core_artifact_id }}
+        run: |
+          [[ "$SNAPSHOT_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - uses: actions/download-artifact@v4
         if: needs.production-snapshot.outputs.scope == 'DE_CORE'
         with:
-          name: epg-test-de-core-${{ github.run_id }}-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.production-snapshot.outputs.core_artifact_id }}
           path: build/core-artifact
+          merge-multiple: true
       - name: Exercise the exact immutable DE test bundle roundtrip without deployment
         if: needs.production-snapshot.outputs.scope == 'DE_CORE'
         env:

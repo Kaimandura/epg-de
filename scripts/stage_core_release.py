@@ -9,7 +9,7 @@ import hashlib
 import json
 import os
 import shutil
-from concurrent.futures import ThreadPoolExecutor
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 import gzip
@@ -20,7 +20,7 @@ from release_bundle import policy_digest, verify, sha256
 from release_policy import FILES, RELEASE_SCOPES, audit
 from audit_all_epg_products import inspect as inspect_product
 from audit_programme_freshness import audit_file
-from audit_logo_reachability import check_url
+from audit_logo_reachability import audit_urls
 from audit_public_logo_decode import decode_image
 from verify_deployed_release import download
 
@@ -48,6 +48,24 @@ def fetch_bundle(api, repository, run, region, workflow, dest, required_policy):
                              "policy_sha256": required_policy, "test_only": False})
     return {**m, "artifact_id": artifact["id"], "artifact_digest": digest}
 
+def await_successful_producer(api, repository, workflow, run_id, attempt, timeout=600):
+    """Wait for the exact dispatching producer to finish, never stage a running run."""
+    deadline = time.monotonic() + timeout
+    while True:
+        run = api.get(f"/actions/runs/{run_id}")
+        if (run.get("id") != run_id or run.get("run_attempt") != attempt
+                or not trusted_run({**run, "status": "completed", "conclusion": "success"},
+                                   repository, workflow)):
+            raise ValueError("untrusted or superseded explicit producer")
+        if run.get("status") == "completed":
+            if not trusted_run(run, repository, workflow):
+                raise ValueError("explicit producer did not complete successfully")
+            return run
+        if time.monotonic() >= deadline:
+            raise TimeoutError("explicit producer did not complete in time")
+        time.sleep(5)
+
+
 def check_core(paths, now):
     details = {}
     urls = set()
@@ -63,8 +81,7 @@ def check_core(paths, now):
             root = ET.parse(stream).getroot()
         for channel in root.findall("channel"):
             urls.update(n.get("src") for n in channel.findall("icon") if n.get("src"))
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        logos = list(pool.map(lambda url: check_url(url, decode_image=decode_image), sorted(urls)))
+    logos = audit_urls(urls, workers=12, decode_image=decode_image)
     if any(not entry["ok"] for entry in logos):
         raise ValueError("core live logo audit failed: " + json.dumps([x for x in logos if not x["ok"]])[:5000])
     # Re-evaluate time after network logo checks; an earlier green report
@@ -78,7 +95,7 @@ def check_core(paths, now):
     return {"products": details, "logos": logos}
 
 def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
-               check=check_core, scope="DE_CORE"):
+               check=check_core, scope="DE_CORE", requested_producer=None):
     if output.exists() or workspace.exists():
         raise ValueError("staging destinations must be new")
     owner, repo = repository.split("/")
@@ -95,8 +112,18 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
     scopes = {"DE_CORE": CORE_WORKFLOW, "CH": CH_WORKFLOW}
     for region, workflow in scopes.items():
         if region == scope:
-            run = select_run(api.get(f"/actions/workflows/{workflow}/runs?branch=main&status=success&per_page=100")["workflow_runs"],
-                             repository, workflow)
+            runs = api.get(f"/actions/workflows/{workflow}/runs?branch=main&status=success&per_page=100")["workflow_runs"]
+            if requested_producer is not None:
+                if scope != "DE_CORE" or not trusted_run(requested_producer,repository,workflow):
+                    raise ValueError("untrusted explicit producer")
+                # The exact run endpoint can report completion before list
+                # indexing catches up. Preserve its verified result, while
+                # always selecting a newer successful run if one exists.
+                runs = [*runs, requested_producer]
+            run = select_run(runs, repository, workflow)
+            old = previous["producers"].get(region)
+            if old and (run["id"], run["run_attempt"]) < (old["run_id"], old["run_attempt"]):
+                raise ValueError(f"{region}: refusing publication rollback")
             manifest = fetch_bundle(api, repository, run, region, workflow, workspace/region, policy_hash)
         elif region in previous["producers"]:
             old = previous["producers"][region]
@@ -169,9 +196,18 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--scope", choices=["DE_CORE", "CH"], default="DE_CORE")
+    parser.add_argument("--producer-run-id", type=int)
+    parser.add_argument("--producer-attempt", type=int)
     args=parser.parse_args()
     repository=os.environ["GITHUB_REPOSITORY"]
-    stage_core(API(repository,os.environ["GH_TOKEN"]),repository,args.output,args.workspace,policy_digest(Path.cwd()),scope=args.scope)
+    api=API(repository,os.environ["GH_TOKEN"])
+    requested=None
+    if args.producer_run_id is not None or args.producer_attempt is not None:
+        if (args.scope != "DE_CORE" or not args.producer_run_id or not args.producer_attempt
+                or min(args.producer_run_id,args.producer_attempt) < 1):
+            parser.error("explicit DE producer requires a positive run ID and attempt")
+        requested=await_successful_producer(api, repository, CORE_WORKFLOW, args.producer_run_id, args.producer_attempt)
+    stage_core(api,repository,args.output,args.workspace,policy_digest(Path.cwd()),scope=args.scope,requested_producer=requested)
 
 if __name__=="__main__":
     main()

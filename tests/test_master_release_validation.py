@@ -23,6 +23,8 @@ REQUIRED = {
     "TOPSERIEN.de@HD": "Top Serien",
     "R9.at@SD": "R9 Österreich",
     "XITEHits.nl@Germany": "XITE Hits",
+    "XITEHits.nl@US": "XITE Hits US",
+    "WELT.de@SD": "WELT",
     "LiloTV.de@SD": "Lilo TV",
     "SportdigitalFUSSBALL2.de@HD": "SPORTDIGITAL FUSSBALL 2",
     "FIFAPlus.uk@UnitedStates": "FIFA+",

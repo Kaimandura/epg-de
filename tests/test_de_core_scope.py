@@ -74,6 +74,37 @@ class CoreScopeTests(unittest.TestCase):
         self.assertNotIn("DE-PLUTO.xml.gz",report["outputs"])
         self.assertEqual(compare_lkg(report,report,"DE_CORE"),[])
 
+    def _welt_fixture(self, conflict=False):
+        for label, cid in (("DE-MASTER.xml.gz", "WELT.de@SD"),
+                           ("DE-MAGENTA.xml.gz", "WELT.de@SD"),
+                           ("DE-SAMSUNG.xml.gz", "SamsungTVPlus.de.DE2200005GX")):
+            path=self.paths[label]
+            with gzip.open(path,"rb") as stream:
+                root=ET.parse(stream).getroot()
+            c=ET.SubElement(root,"channel",id=cid)
+            ET.SubElement(c,"display-name").text="WELT"
+            for i in range(3):
+                pr=ET.SubElement(root,"programme",channel=cid,
+                    start=f"20261219{10+i:02}0000 +0000",stop=f"20261219{11+i:02}0000 +0000")
+                ET.SubElement(pr,"title").text="Different" if conflict and label=="DE-SAMSUNG.xml.gz" and i==1 else f"Welt programme {i}"
+            root[:]=sorted(root,key=lambda node:node.tag!="channel")
+            path.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+
+    def test_reviewed_welt_keeps_canonical_master_and_magenta_owner(self):
+        self._welt_fixture()
+        report=reconcile(self.paths,self.root/"welt","DE_CORE")
+        self.assertEqual(report["status"],"passed")
+        for stem in ("de","magenta","samsung"):
+            with gzip.open(self.root/"welt"/f"{stem}.xml.gz","rb") as stream:
+                ids={c.get("id") for c in ET.parse(stream).getroot().findall("channel")}
+            self.assertEqual("WELT.de@SD" in ids,stem!="samsung")
+            self.assertNotIn("SamsungTVPlus.de.DE2200005GX",ids)
+
+    def test_reviewed_welt_refuses_divergent_source_programme(self):
+        self._welt_fixture(conflict=True)
+        with self.assertRaisesRegex(ValueError,"conflicting source schedule"):
+            reconcile(self.paths,self.root/"welt","DE_CORE")
+
     def test_core_rejects_missing_non_pluto_product(self):
         invalid={k:v for k,v in self.paths.items() if k!="DE-SAMSUNG.xml.gz"}
         with self.assertRaises(ValueError):

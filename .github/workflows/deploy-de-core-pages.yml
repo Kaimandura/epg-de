@@ -6,8 +6,16 @@ on:
         type: choice
         options: [DE_CORE, CH]
         default: DE_CORE
+      producer_run_id:
+        description: Exact DE producer run (optional)
+        type: string
+        required: false
+      producer_attempt:
+        description: Exact DE producer attempt (optional)
+        type: string
+        required: false
   workflow_run:
-    workflows: [Update Germany core EPG, Update Switzerland master EPG]
+    workflows: [Update Switzerland master EPG]
     types: [completed]
 permissions:
   contents: read
@@ -45,10 +53,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PRODUCER: ${{ github.event.workflow_run.name }}
           MANUAL_SCOPE: ${{ inputs.scope }}
+          PRODUCER_RUN_ID: ${{ inputs.producer_run_id }}
+          PRODUCER_ATTEMPT: ${{ inputs.producer_attempt }}
         run: |
+          set -euo pipefail
           scope=DE_CORE
           if [[ "$PRODUCER" == "Update Switzerland master EPG" || "$MANUAL_SCOPE" == CH ]]; then scope=CH; fi
-          python scripts/stage_core_release.py --scope "$scope" --output build/pages --workspace build/producer-artifacts
+          args=()
+          if [[ -n "$PRODUCER_RUN_ID" || -n "$PRODUCER_ATTEMPT" ]]; then
+            [[ "$scope" == DE_CORE && "$PRODUCER_RUN_ID" =~ ^[1-9][0-9]*$ && "$PRODUCER_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+            args+=(--producer-run-id "$PRODUCER_RUN_ID" --producer-attempt "$PRODUCER_ATTEMPT")
+          fi
+          python scripts/stage_core_release.py --scope "$scope" --output build/pages --workspace build/producer-artifacts "${args[@]}"
       - name: Recheck old public release before upload
         run: |
           PYTHONPATH=scripts python - <<'PY'

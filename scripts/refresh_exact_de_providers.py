@@ -41,6 +41,8 @@ XITE_GRID = '68965c76e4a79cd0c3f845da'
 PLEX_EXACT = {
     'FIFAPlus.uk@UnitedStates': '66628d4a8dfc36b8c8a399c4',
     'GrjngoWesternMovies.de@SD': '63489a771159f6a5ce819b7b',
+    # Exact US grid covers the former 13:43--14:00 UTC gap with Rise & Shine Hits.
+    'XITEHits.nl@US': '688002cd996f1a2fb393a6e3',
 }
 
 

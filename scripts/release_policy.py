@@ -186,6 +186,13 @@ def configured_aliases(root=None, mapping=None):
     aliases = [{"region": "DE", "ids": ["AmazonPrime.de." + c["key"], *c.get("source_ids", [])]}
                for c in definitions["channels"] if c.get("source_ids")]
     aliases.extend(MASTER_PROJECTIONS)
+    # WELT's exact DE Samsung feed matches eight original Magenta/native
+    # title/start/stop intervals 13:50--20:20 UTC on 27 Dec 2026.
+    # Run 52114718112, priority artifact 17979048826 plus exact Samsung DE
+    # source DE2200005GX. Use the existing Magenta-first owner policy.
+    aliases.append({"region": "DE", "ids": ["WELT.de@SD", "SamsungTVPlus.de.DE2200005GX"],
+                    "reviewed_owner_name": "welt",
+                    "evidence": "8 exact native/Samsung UTC title and interval matches, 27 Dec 2026"})
     if mapping:
         with Path(mapping).open(encoding="utf-8-sig", newline="") as stream:
             aliases.extend({"region": "USA", "ids": list(dict.fromkeys([r["xmltv_id"], r["source_id"], r.get('canonical_xmltv_id') or r['xmltv_id']]))} for r in csv.DictReader(stream))
@@ -338,6 +345,13 @@ def identity_groups(channels, aliases=()):
             join(bucket[0], i, "same-id")
     for alias in aliases:
         bucket = [i for cid in alias["ids"] for i in ids.get((alias["region"], cid.casefold()), [])]
+        if alias.get("reviewed_owner_name") and len({channels[i].id for i in bucket}) > 1:
+            reviewed = [channels[i] for i in bucket]
+            if any(alias["reviewed_owner_name"] not in c.names for c in reviewed):
+                raise ValueError("reviewed owner source identity changed")
+            # Refuse a newly divergent schedule. Historical verified identity
+            # is not permission to silently combine contradictory programmes.
+            verify_projection_source_schedules(reviewed)
         for i in bucket[1:]:
             join(bucket[0], i, "explicit-alias")
     compared = set()

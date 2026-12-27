@@ -27,7 +27,7 @@ DEPLOY = "deploy-de-core-pages.yml"
 LEGACY_DEPLOY = "deploy-epg-pages.yml"
 LEAD = timedelta(hours=2)
 GRACE = timedelta(minutes=10)
-COOLDOWN = timedelta(minutes=45)
+COOLDOWN = timedelta(minutes=30)
 CORE_FILES = tuple(RELEASE_SCOPES["DE_CORE"])
 
 
@@ -154,9 +154,14 @@ def decide(public, producer_runs, deploy_runs, candidate, candidate_check, now):
     return "none", "public hashes and minimum coverage plus lead passed"
 
 
-def dispatch(repository, token, action):
+def dispatch(repository, token, action, producer_run_id=None, producer_attempt=None):
     workflows = {"produce": (CORE_WORKFLOW, {}), "deploy": (DEPLOY, {"scope": "DE_CORE"})}
     workflow, inputs = workflows[action]
+    if producer_run_id is not None or producer_attempt is not None:
+        if (action != "deploy" or type(producer_run_id) is not int or type(producer_attempt) is not int
+                or min(producer_run_id,producer_attempt) < 1):
+            raise ValueError("invalid explicit producer dispatch")
+        inputs.update(producer_run_id=str(producer_run_id), producer_attempt=str(producer_attempt))
     url = f"https://api.github.com/repos/{repository}/actions/workflows/{workflow}/dispatches"
     body = json.dumps({"ref": "main", "inputs": inputs}).encode()
     request = Request(url, method="POST", data=body, headers={
@@ -203,7 +208,8 @@ def main():
             report = run_watchdog(API(repository, token), repository, datetime.now(timezone.utc),
                                   Path(work), policy_digest(Path.cwd()))
         if report["action"] in {"produce", "deploy"} and not args.dry_run:
-            dispatch(repository, token, report["action"])
+            explicit = report["latest_candidate"] if report["action"] == "deploy" else (None, None)
+            dispatch(repository, token, report["action"], *explicit)
             report["dispatch"] = "accepted"
         elif args.dry_run:
             report["dispatch"] = "dry_run"
