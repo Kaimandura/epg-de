@@ -164,10 +164,9 @@ jobs:
           name: rennsteig-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/rennsteig-delta/
           if-no-files-found: error
-      - name: Replay exact CrimeTime incident and prove original programmes unchanged
+      - name: Replay durable CrimeTime incident and prove original programmes unchanged
         if: steps.scope.outputs.scope == 'CRIMETIME_REPAIR'
         env:
-          GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/verify_crimetime_incident.py --directory build/crimetime-proof --head "$HEAD_SHA"
       - uses: actions/upload-artifact@v4

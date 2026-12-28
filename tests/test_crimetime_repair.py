@@ -38,3 +38,44 @@ class CrimeTimeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 repair(current,old,NOW)
             self.assertEqual(ET.tostring(current),before)
+
+    def test_legacy_and_modern_public_manifests_are_authenticated(self):
+        import gzip
+        import json
+        from refresh_crimetime import BASE, MASTER, fetch_public, sha
+        payload = gzip.compress(ET.tostring(fixture(0)))
+        for origin, modern in (("DE", False), ("DE_CORE", True)):
+            manifest = {"schema": 1, "producers": {origin: {"files": {MASTER: {"sha256": sha(payload)}}}}}
+            if modern:
+                manifest["product_origins"] = {MASTER: origin}
+            responses = {BASE + "release.json": json.dumps(manifest).encode(), BASE + MASTER: payload}
+            root, digest = fetch_public(responses.__getitem__)
+            self.assertEqual(digest, sha(payload))
+            self.assertEqual(ET.tostring(root), ET.tostring(fixture(0)))
+            responses[BASE + MASTER] = payload + b"bad"
+            with self.assertRaises(ValueError):
+                fetch_public(responses.__getitem__)
+
+    def test_explicit_missing_origin_fails_closed(self):
+        import gzip
+        import json
+        from refresh_crimetime import BASE, MASTER, fetch_public, sha
+        payload = gzip.compress(ET.tostring(fixture(0)))
+        manifest = {"schema": 1, "product_origins": {},
+                    "producers": {"DE": {"files": {MASTER: {"sha256": sha(payload)}}}}}
+        responses = {BASE + "release.json": json.dumps(manifest).encode(), BASE + MASTER: payload}
+        with self.assertRaises(KeyError):
+            fetch_public(responses.__getitem__)
+
+    def test_durable_fixture_and_roundtrip_without_network(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from verify_crimetime_incident import replay
+        with TemporaryDirectory() as d:
+            proof = Path(d) / "proof"
+            replay(proof, "test")
+            replay(proof, "test", roundtrip=True)
+            path = proof / "candidate.gz"
+            path.write_bytes(path.read_bytes() + b"tampered")
+            with self.assertRaises(ValueError):
+                replay(proof, "test", roundtrip=True)

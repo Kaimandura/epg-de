@@ -80,8 +80,12 @@ def fetch_public(fetch=download):
     manifest_bytes = fetch(BASE + "release.json")
     data = fetch(BASE + MASTER)
     manifest = json.loads(manifest_bytes)
-    origin = manifest["product_origins"][MASTER]
-    if manifest["schema"] != 1 or sha(data) != manifest["producers"][origin]["files"][MASTER]["sha256"]:
+    if manifest["schema"] != 1:
+        raise ValueError("unrecognized public release manifest")
+    # Legacy schema-1 Pages manifests have no product_origins. The Master
+    # belonged to DE; an explicit modern mapping must still resolve exactly.
+    origin = manifest["product_origins"][MASTER] if "product_origins" in manifest else "DE"
+    if sha(data) != manifest["producers"][origin]["files"][MASTER]["sha256"]:
         raise ValueError("public CrimeTime baseline provenance mismatch")
     if fetch(BASE + "release.json") != manifest_bytes:
         raise ValueError("public baseline changed during fetch")

@@ -47,6 +47,7 @@ CRIMETIME_PATHS = frozenset({
     "scripts/refresh_crimetime.py",
     "scripts/verify_crimetime_incident.py",
     "tests/test_crimetime_repair.py",
+    "tests/fixtures/crimetime-incident.json",
     "tests/test_release_scope.py",
 })
 
