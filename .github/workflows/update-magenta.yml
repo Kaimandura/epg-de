@@ -1,0 +1,139 @@
+name: Update independent Magenta EPG
+on:
+  push:
+    branches: [main, feature/magenta-independent-publication]
+    paths: ['scripts/**', 'config/**', 'tests/**', 'docs/**', 'ops/**', '.github/workflows/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '5 */8 * * *'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: epg-magenta-producer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  magenta:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/magenta-independent-publication'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Fetch current iptv-org sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf upstream build
+          mkdir -p upstream build/publish data epg reports
+          git clone --depth 1 https://github.com/iptv-org/epg.git upstream/epg
+          git clone --depth 1 https://github.com/iptv-org/database.git upstream/database
+          curl --retry 3 --connect-timeout 15 --max-time 60 -fsSL \
+            https://iptv-org.github.io/iptv/countries/de.m3u \
+            -o upstream/de.m3u || true
+
+      - name: Install epg grabber
+        working-directory: upstream/epg
+        run: npm ci
+
+      - name: Collect German and Germany-available channels
+        run: |
+          python scripts/collect_channels.py \
+            --epg-root upstream/epg \
+            --feeds-csv upstream/database/data/feeds.csv \
+            --playlist upstream/de.m3u \
+            --priority-file config/source-priority.txt \
+            --override-file config/channel-overrides.json \
+            --unmapped-report build/unmapped-de-channels.csv \
+            --candidates build/candidates.json \
+            --channels data/de-channels.xml
+
+      - name: Apply authoritative channel ID remaps
+        run: |
+          python scripts/remap_candidates.py \
+            --candidates build/candidates.json \
+            --remap-file config/channel-remaps.json \
+            --channels data/de-channels.xml
+
+      - name: Isolate FAST platform channel identities
+        run: |
+          python scripts/isolate_platform_candidates.py \
+            --candidates build/candidates.json \
+            --config config/platform-isolation.json \
+            --channels data/de-channels.xml
+
+      - name: Select only actual Magenta receiver identities
+        run: python scripts/select_magenta_candidates.py --candidates build/candidates.json --channels data/de-channels.xml
+      - name: Build Magenta programme data independently
+        run: |
+          python scripts/build_epg.py --epg-root upstream/epg --candidates build/candidates.json             --output build/publish/magenta-input.xml --coverage build/publish/coverage.csv             --days 7 --rounds 3 --min-programmes 4 --workers 3 --batch-size 40             --grab-timeout-seconds 180 --overall-timeout-seconds 5400
+      - name: Individually repair two existing receiver candidates
+        run: |
+          set -euo pipefail
+          mkdir -p build/baseline
+          curl --retry 2 -fsSL https://kaimandura.github.io/epg-de/release.json -o build/baseline/release.json
+          curl --retry 2 -fsSL https://kaimandura.github.io/epg-de/DE-MAGENTA.xml.gz -o build/baseline/magenta.xml.gz
+          python scripts/refresh_magenta_candidates.py --master build/publish/magenta-input.xml --baseline build/baseline/magenta.xml.gz --release-manifest build/baseline/release.json --epg-root upstream/epg --report build/magenta-candidate-refresh.json
+      - name: Normalize, export and enrich only Magenta
+        run: |
+          python scripts/export_platform_epgs.py --master build/publish/magenta-input.xml             --candidates build/candidates.json --config config/platforms.json             --output-dir build/platforms --report build/platform-coverage.csv --only-platform magenta
+          python scripts/enrich_epg_logos.py --channels-csv upstream/database/data/channels.csv             --logos-csv upstream/database/data/logos.csv --report build/logo-coverage.csv build/platforms/magenta.xml
+          python scripts/quarantine_invalid_programmes.py --source build/platforms/magenta.xml --output build/validated/magenta.xml
+      - name: Validate Magenta only with original quality thresholds
+        run: |
+          set -euo pipefail
+          mkdir -p build/baseline
+          gzip -dc build/baseline/magenta.xml.gz > build/baseline/magenta.xml
+          python scripts/validate_epg.py --skip-pre-validation-cleanup build/validated/magenta.xml             --gzip build/validated/magenta.xml.gz --min-channels 150 --min-programmes 10000             --require-display-names --baseline build/baseline/magenta.xml             --min-baseline-programme-ratio 0.60 --min-baseline-active-channel-ratio 0.70
+          python scripts/reconcile_release.py --region MAGENTA --source build/validated --output build/reconciled --baseline build/baseline
+          python scripts/refresh_magenta_candidates.py --baseline build/baseline/magenta.xml.gz --verify-retained build/reconciled/magenta.xml.gz
+          python scripts/audit_programme_freshness.py --region MAGENTA --directory build/reconciled --report build/magenta-freshness.json
+      - name: Check both receiver candidates independently
+        run: |
+          python -m pip install -r requirements-test.txt
+          python scripts/refresh_magenta_candidates.py --baseline build/baseline/magenta.xml.gz --audit-candidates build/reconciled/magenta.xml.gz --report build/magenta-individual-gates.json
+      - name: Seal and strictly decode every Magenta logo
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-test.txt
+          test_args=()
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then test_args=(--test-build); fi
+          python scripts/release_bundle.py "${test_args[@]}" --region MAGENTA --source build/reconciled --output build/release-magenta
+          PYTHONPATH=scripts python - <<'PY'
+          from stage_core_release import check_core
+          from pathlib import Path
+          from datetime import datetime, timezone
+          import json
+          p=Path("build/release-magenta/DE-MAGENTA.xml.gz")
+          report=check_core({p.name:p},datetime.now(timezone.utc))
+          Path("build/magenta-final-audit.json").write_text(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epg-magenta-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/release-magenta/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: magenta-quality-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/magenta-individual-gates.json
+            build/magenta-candidate-refresh.json
+            build/magenta-freshness.json
+            build/magenta-final-audit.json
+            build/reconciled/*.json
+          if-no-files-found: warn

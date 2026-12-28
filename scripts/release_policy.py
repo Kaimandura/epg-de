@@ -32,7 +32,10 @@ FILES = {
 RELEASE_SCOPES = {**FILES, "DE_CORE": {
     name: stem for name, stem in FILES["DE"].items()
     if name not in {"DE-PLUTO.xml.gz", "DE-AMAZON.xml.gz"}
-}}
+}, "DE_MASTER_CORE": {
+    name: stem for name, stem in FILES["DE"].items()
+    if name in {"DE-MASTER.xml.gz", "DE-SAMSUNG.xml.gz"}
+}, "MAGENTA": {"DE-MAGENTA.xml.gz": "magenta.xml.gz"}}
 
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 

@@ -23,8 +23,33 @@ RTL_PATHS = frozenset({
     "tests/test_release_scope.py",
 })
 
+MAGENTA_SPLIT_PATHS = frozenset({
+    ".github/workflows/deploy-de-core-pages.yml",
+    ".github/workflows/update-de-core.yml",
+    ".github/workflows/update-magenta.yml",
+    ".github/workflows/test-release.yml",
+    "ops/de_core_watchdog.py",
+    "scripts/audit_programme_freshness.py",
+    "scripts/export_platform_epgs.py",
+    "scripts/reconcile_release.py",
+    "scripts/release_policy.py",
+    "scripts/stage_core_release.py",
+    "scripts/stage_split_release.py",
+    "scripts/select_magenta_candidates.py",
+    "scripts/refresh_magenta_candidates.py",
+    "config/logo-overrides.json",
+    "scripts/select_release_scope.py",
+    "scripts/verify_magenta_split_candidate.py",
+    "tests/test_magenta_split.py",
+    "tests/test_release_scope.py",
+    "tests/test_samsung_published_snapshot_issue34.py",
+    "docs/magenta-independent-release.md",
+})
+
 def select(paths):
     paths = set(paths)
+    if paths <= MAGENTA_SPLIT_PATHS and {".github/workflows/update-magenta.yml",".github/workflows/update-de-core.yml"} <= paths:
+        return "MAGENTA_SPLIT"
     if paths and paths <= RTL_PATHS and paths & {"scripts/refresh_free_rtlplus.py", "scripts/refresh_rtlplus_themes.py"}:
         return "RTL_DELTA"
     return "legacy-global"

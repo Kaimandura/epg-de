@@ -99,7 +99,7 @@ def choose(group, region, official):
                 'DE-MASTER.xml.gz': 2, 'DE-SAMSUNG.xml.gz': 3, 'DE-AMAZON.xml.gz': 4}
         return (rank[c.file], c.id not in MAGENTA_REQUIRED, '@HD' not in c.id, -c.count, c.id)
     winner = min(group, key=score)
-    if region in {'DE', 'DE_CORE'} and winner.file == 'DE-MASTER.xml.gz':
+    if region in {'DE', 'DE_CORE', 'DE_MASTER_CORE'} and winner.file == 'DE-MASTER.xml.gz':
         samsung_copy = next((c for c in group
                              if c.file == 'DE-SAMSUNG.xml.gz' and c.id == winner.id), None)
         if samsung_copy is not None:
@@ -107,7 +107,7 @@ def choose(group, region, official):
                 raise ValueError(f'conflicting MASTER and SAMSUNG schedules for {winner.id}')
             winner = samsung_copy
     targets = [winner.file]
-    if (region in {'DE', 'DE_CORE'} and winner.file != 'DE-MASTER.xml.gz'
+    if (region in {'DE', 'DE_CORE', 'DE_MASTER_CORE'} and winner.file != 'DE-MASTER.xml.gz'
             and (winner.file == 'DE-SAMSUNG.xml.gz'
                  or any(c.file == 'DE-MASTER.xml.gz' for c in group))):
         targets.append('DE-MASTER.xml.gz')
@@ -125,7 +125,7 @@ def reconcile(paths, output, region, mapping=None):
             official = {r['xmltv_id'] for r in csv.DictReader(stream)}
     channels = []
     detached_rows = {}
-    detached_scope = region in {"DE", "DE_CORE"}
+    detached_scope = region in {"DE", "DE_CORE", "DE_MASTER_CORE"}
     source_programmes = 0
     for label, path in paths.items():
         rows, errors, summary = inspect(path, label)
@@ -143,7 +143,7 @@ def reconcile(paths, output, region, mapping=None):
     plan, destinations, canonical, owners, projected_ids = {}, {}, {}, {}, {}
     for number, group in enumerate(groups):
         winner, targets = choose(group, region, official)
-        projection = master_projection(group, aliases) if region in {"DE", "DE_CORE"} else None
+        projection = master_projection(group, aliases) if region in {"DE", "DE_CORE", "DE_MASTER_CORE"} else None
         if projection:
             verify_projection_source_schedules(group)
             # Keep the canonical native schedule authoritative when available;
@@ -424,7 +424,7 @@ def main():
 
 
 def compare_lkg(current,baseline,region):
-    ratios={'channels':.70 if region in {'DE','DE_CORE'} else .65,'programmes':.60 if region in {'DE','DE_CORE'} else .55}
+    ratios={'channels':.70 if region in {'DE','DE_CORE','DE_MASTER_CORE','MAGENTA'} else .65,'programmes':.60 if region in {'DE','DE_CORE','DE_MASTER_CORE','MAGENTA'} else .55}
     migrations = []
     for label,previous in baseline['outputs'].items():
         if label in OPTIONAL_FILES:
