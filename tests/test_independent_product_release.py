@@ -140,3 +140,14 @@ class IndependentAddressTests(TestCase):
         report=json.loads((out/"reconciliation.json").read_text())
         self.assertEqual(report["lkg"]["status"],"passed")
         self.assertEqual(report["output_sha256"]["DE-PLUTO.xml.gz"], sha256(out/"pluto.xml.gz"))
+
+    def test_amazon_selection_preserves_isolated_preferred_provider_aliases(self):
+        config=json.loads((Path(__file__).resolve().parents[1]/"config/amazon-prime-de.json").read_text())
+        channels={
+            "PlutoTV.de.fixture": [{"name":"21 Jump Street [Pluto TV]", "display_aliases":["21 Jump Street"]}],
+            "SamsungTVPlus.de.fixture": [{"name":"All Romance [Samsung TV Plus]", "display_aliases":["All Romance"]}],
+            "Other.de@SD": [{"name":"Unrelated", "display_aliases":["Unrelated TV"]}],
+            "DasErste.de@HD": [{"name":"Unexpected source display name"}],
+        }
+        self.assertEqual(set(select(channels,"amazon",{},config)),
+                         {"PlutoTV.de.fixture","SamsungTVPlus.de.fixture","DasErste.de@HD"})

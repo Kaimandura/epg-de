@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from export_platform_epgs import platform_ids
+from export_platform_epgs import platform_ids, candidate_display_names
 from isolate_platform_candidates import write_channels_xml
 from partition_pluto_candidates import partition
 
@@ -18,7 +18,7 @@ def select(channels, product, platforms, amazon):
         names = {str(n).strip().casefold() for row in amazon["channels"]
                  for n in [row.get("name",""), *row.get("match_names",[]),*row.get("aliases",[])] if n}
         return {cid: rows for cid,rows in channels.items() if cid in ids or
-                any(str(row.get("name","")).strip().casefold() in names for row in rows)}
+                any(name.strip().casefold() in names for row in rows for name in candidate_display_names(row))}
     raise ValueError("unsupported provider")
 
 def main():

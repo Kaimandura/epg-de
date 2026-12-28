@@ -2,7 +2,7 @@ name: Update product USA_FAST
 on:
   push:
     branches: [main, feature/independent-epg-addresses]
-    paths: ['scripts/**', 'config/**', '.github/workflows/update-product-usa-fast.yml']
+    paths: ['scripts/**', 'config/**', 'tests/**', 'docs/**', 'ops/**', '.github/workflows/**']
   workflow_dispatch:
   schedule:
     - cron: '27 5 * * *'

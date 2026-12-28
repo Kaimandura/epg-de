@@ -2,7 +2,7 @@ name: Update product DE_SAMSUNG
 on:
   push:
     branches: [main, feature/independent-epg-addresses]
-    paths: ['scripts/**', 'config/**', '.github/workflows/update-product-de-samsung.yml']
+    paths: ['scripts/**', 'config/**', 'tests/**', 'docs/**', 'ops/**', '.github/workflows/**']
   workflow_dispatch:
   schedule:
     - cron: '10 */8 * * *'
