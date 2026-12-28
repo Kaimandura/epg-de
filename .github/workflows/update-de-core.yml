@@ -3,7 +3,7 @@ name: Update Germany core EPG
 on:
   push:
     branches: [main, feature/magenta-independent-publication]
-    paths: ['scripts/**', 'config/**', '.github/workflows/update-de-core.yml']
+    paths: ['scripts/**', 'config/**', 'tests/**', 'docs/**', 'ops/**', '.github/workflows/**']
   workflow_dispatch:
   schedule:
     - cron: '35 */8 * * *'
