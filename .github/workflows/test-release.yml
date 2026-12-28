@@ -164,6 +164,17 @@ jobs:
           name: rennsteig-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/rennsteig-delta/
           if-no-files-found: error
+      - name: Replay durable CrimeTime incident and prove original programmes unchanged
+        if: steps.scope.outputs.scope == 'CRIMETIME_REPAIR'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_crimetime_incident.py --directory build/crimetime-proof --head "$HEAD_SHA"
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.scope == 'CRIMETIME_REPAIR'
+        with:
+          name: crimetime-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/crimetime-proof/
+          if-no-files-found: error
       - name: Fetch logo identity metadata for an isolated release candidate
         if: steps.scope.outputs.scope == 'legacy-global'
         shell: bash
@@ -272,6 +283,16 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/verify_rennsteig_delta.py --directory build/rennsteig-delta --head "$HEAD_SHA" --roundtrip
+      - uses: actions/download-artifact@v4
+        if: needs.production-snapshot.outputs.scope == 'CRIMETIME_REPAIR'
+        with:
+          name: crimetime-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/crimetime-proof
+      - name: Verify the exact CrimeTime incident artifact roundtrip
+        if: needs.production-snapshot.outputs.scope == 'CRIMETIME_REPAIR'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_crimetime_incident.py --directory build/crimetime-proof --head "$HEAD_SHA" --roundtrip
       - name: Download exact GitHub artifacts and exercise the Pages verifier
         if: needs.production-snapshot.outputs.scope == 'legacy-global'
         env:

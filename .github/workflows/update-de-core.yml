@@ -219,6 +219,9 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Repair exact CrimeTime source gap independently before Master gate
+        run: python scripts/refresh_crimetime.py --master build/publish/de.xml --report build/priority/crimetime-refresh.json
+
       - name: Quarantine DE-MASTER independently before platform gates
         run: python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
 
@@ -257,6 +260,7 @@ jobs:
             build/priority/samsung-refresh.json
             build/priority/verified-refresh.json
             build/priority/exact-provider-refresh.json
+            build/priority/crimetime-refresh.json
           if-no-files-found: warn
           retention-days: 7
 

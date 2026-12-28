@@ -40,8 +40,21 @@ RENNSTEIG_PATHS = frozenset({
     "tests/test_rennsteig_delta.py",
 })
 
+CRIMETIME_PATHS = frozenset({
+    ".github/workflows/update-de-core.yml",
+    ".github/workflows/test-release.yml",
+    "scripts/select_release_scope.py",
+    "scripts/refresh_crimetime.py",
+    "scripts/verify_crimetime_incident.py",
+    "tests/test_crimetime_repair.py",
+    "tests/fixtures/crimetime-incident.json",
+    "tests/test_release_scope.py",
+})
+
 def select(paths, base_overrides=None, head_overrides=None):
     paths = set(paths)
+    if paths == CRIMETIME_PATHS:
+        return "CRIMETIME_REPAIR"
     if (paths <= RENNSTEIG_PATHS and "config/logo-overrides.json" in paths
             and isinstance(base_overrides, dict) and isinstance(head_overrides, dict)
             and base_overrides.get(TARGET) != LOGO

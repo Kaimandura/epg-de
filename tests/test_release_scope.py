@@ -19,3 +19,9 @@ class ScopeTests(unittest.TestCase):
             self.assertEqual(select(paths, base, changed), "legacy-global")
         self.assertEqual(select(paths + ["epg/usa.xml.gz"], base, head), "legacy-global")
         self.assertEqual(select(paths), "legacy-global")
+
+    def test_exact_crimetime_repair_scope_fails_closed(self):
+        from select_release_scope import CRIMETIME_PATHS
+        self.assertEqual(select(CRIMETIME_PATHS), "CRIMETIME_REPAIR")
+        self.assertEqual(select(CRIMETIME_PATHS | {"config/logo-overrides.json"}), "legacy-global")
+        self.assertEqual(select(CRIMETIME_PATHS - {"scripts/verify_crimetime_incident.py"}), "legacy-global")
