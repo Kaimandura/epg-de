@@ -65,6 +65,7 @@ ADDRESS_SPLIT_PATHS = frozenset({
     "scripts/export_platform_epgs.py",
     "scripts/export_amazon_epg.py",
     "scripts/prepare_independent_product.py",
+    "scripts/finalize_master_epg.py",
     "scripts/select_individual_de_candidates.py",
     "scripts/select_product_deployment.py",
     "scripts/verify_magenta_split_candidate.py",

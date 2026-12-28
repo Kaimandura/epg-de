@@ -243,6 +243,8 @@ def main() -> int:
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--skip-fallback", action="store_true")
+    parser.add_argument("--preserve-existing-platform-ids", action="store_true",
+                        help="Independent Master: retain platform IDs already in the authenticated public baseline")
     args = parser.parse_args()
 
     root = load_root(args.input)
@@ -259,6 +261,9 @@ def main() -> int:
     if args.baseline and not args.skip_fallback:
         baseline_root = load_root(args.baseline)
         _, baseline_channels, baseline_programmes, _ = extract(baseline_root)
+
+    if args.preserve_existing_platform_ids and not baseline_channels:
+        raise SystemExit("Independent Master platform retention requires a nonempty public baseline.")
 
     restored = 0
     if not args.skip_fallback and baseline_channels:
@@ -330,6 +335,12 @@ def main() -> int:
     if drop_prefixes:
         for channel_id in list(order):
             if not any(channel_id.startswith(prefix) for prefix in drop_prefixes):
+                continue
+            if args.preserve_existing_platform_ids and channel_id in baseline_channels:
+                report_rows.append(["RETAIN_PUBLISHED_PLATFORM_ID", channel_id, channel_id,
+                                    primary_name(channels[channel_id]),
+                                    len(programmes.get(channel_id, [])),
+                                    "existing public Master receiver; validate independently"])
                 continue
             channel = channels.pop(channel_id, None)
             count = len(programmes.pop(channel_id, []))

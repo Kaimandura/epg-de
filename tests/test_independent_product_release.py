@@ -151,3 +151,29 @@ class IndependentAddressTests(TestCase):
         }
         self.assertEqual(set(select(channels,"amazon",{},config)),
                          {"PlutoTV.de.fixture","SamsungTVPlus.de.fixture","DasErste.de@HD"})
+
+    def test_independent_master_cleanup_retains_published_platform_receivers_only(self):
+        import subprocess
+        import sys
+        old=self.root/"old-master.xml.gz"
+        source=self.root/"new-master.xml.gz"
+        guide(old,["Native.de","SamsungTVPlus.de.existing"])
+        guide(source,["Native.de","SamsungTVPlus.de.existing","SamsungTVPlus.de.new"])
+        cfg=self.root/"cleanup.json"
+        cfg.write_text(json.dumps({"drop_prefixes_from_master":["SamsungTVPlus."],
+                                   "deduplicate_exact_schedules":False}))
+        out=self.root/"master-retained.xml"
+        args=[sys.executable,"scripts/finalize_master_epg.py","--input",str(source),
+              "--output",str(out),"--config",str(cfg),"--report",str(self.root/"cleanup.csv"),
+              "--baseline",str(old)]
+        subprocess.run(args+["--preserve-existing-platform-ids"],check=True)
+        self.assertEqual(set(inventory(out.with_suffix(".xml.gz"))),
+                         {"Native.de","SamsungTVPlus.de.existing"})
+        original=ET.fromstring(gzip.decompress(source.read_bytes()))
+        candidate=ET.fromstring(gzip.decompress(out.with_suffix(".xml.gz").read_bytes()))
+        def events(root):
+            return [(p.attrib,p.findtext("title")) for p in root.findall("programme")
+                    if p.get("channel")=="SamsungTVPlus.de.existing"]
+        self.assertEqual(events(original),events(candidate))
+        subprocess.run(args,check=True)
+        self.assertEqual(set(inventory(out.with_suffix(".xml.gz"))),{"Native.de"})

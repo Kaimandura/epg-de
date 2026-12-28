@@ -188,7 +188,13 @@ jobs:
       - name: Normalize, finalize and enrich Master only
         run: |
           python scripts/export_platform_epgs.py --master build/publish/de.xml --candidates build/candidates.json --config config/platforms.json --output-dir build/publish/platforms --report build/publish/platform-coverage.csv --normalize-only
-          python scripts/finalize_master_epg.py --input build/publish/de.xml --output build/publish/de.xml --config config/master-cleanup.json --report build/publish/master-cleanup.csv --baseline epg/de.xml.gz
+          PYTHONPATH=scripts python - <<'PYCODE'
+          from pathlib import Path
+          from prepare_independent_product import fetch_baseline
+          fetch_baseline("https://kaimandura.github.io/epg-de/", "DE-MASTER.xml.gz",
+                         "de.xml.gz", Path("build/public-baseline"))
+          PYCODE
+          python scripts/finalize_master_epg.py --input build/publish/de.xml --output build/publish/de.xml --config config/master-cleanup.json --report build/publish/master-cleanup.csv --baseline build/public-baseline/de.xml.gz --preserve-existing-platform-ids
           python scripts/enrich_epg_logos.py --channels-csv upstream/database/data/channels.csv --logos-csv upstream/database/data/logos.csv --report build/publish/logo-coverage.csv build/publish/de.xml
           python scripts/country_scope.py guide --scope DE --source build/publish/de.xml --output build/publish/de.xml
           python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
