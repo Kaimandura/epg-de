@@ -114,7 +114,7 @@ jobs:
             echo "scope=DE_CORE" >> "$GITHUB_OUTPUT"
           elif [[ "$PR_SAME_REPO" == true || "$GITHUB_REF" == refs/heads/main ]]; then
             if git cat-file -e "$BASE_SHA^{commit}" && git cat-file -e "$HEAD_SHA^{commit}"; then
-              scope=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | python scripts/select_release_scope.py)
+              scope=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | python scripts/select_release_scope.py --base "$BASE_SHA" --head "$HEAD_SHA")
               echo "scope=$scope" >> "$GITHUB_OUTPUT"
             else
               echo "scope=legacy-global" >> "$GITHUB_OUTPUT"
@@ -152,6 +152,17 @@ jobs:
             build/core-proof/
             build/core-approval.json
           compression-level: 0
+          if-no-files-found: error
+      - name: Verify the exact Rennsteig logo delta against published Master and Magenta
+        if: steps.scope.outputs.scope == 'RENNSTEIG_LOGO_DELTA'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_rennsteig_delta.py --directory build/rennsteig-delta --head "$HEAD_SHA"
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.scope == 'RENNSTEIG_LOGO_DELTA'
+        with:
+          name: rennsteig-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/rennsteig-delta/
           if-no-files-found: error
       - name: Fetch logo identity metadata for an isolated release candidate
         if: steps.scope.outputs.scope == 'legacy-global'
@@ -251,6 +262,16 @@ jobs:
       - name: Verify exact differential proof roundtrip
         if: needs.production-snapshot.outputs.scope == 'RTL_DELTA'
         run: python scripts/verify_rtlplus_delta.py --directory build/rtl-delta --roundtrip
+      - uses: actions/download-artifact@v4
+        if: needs.production-snapshot.outputs.scope == 'RENNSTEIG_LOGO_DELTA'
+        with:
+          name: rennsteig-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/rennsteig-delta
+      - name: Verify exact Rennsteig snapshot proof roundtrip
+        if: needs.production-snapshot.outputs.scope == 'RENNSTEIG_LOGO_DELTA'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_rennsteig_delta.py --directory build/rennsteig-delta --head "$HEAD_SHA" --roundtrip
       - name: Download exact GitHub artifacts and exercise the Pages verifier
         if: needs.production-snapshot.outputs.scope == 'legacy-global'
         env:

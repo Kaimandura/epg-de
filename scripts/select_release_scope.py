@@ -1,5 +1,10 @@
 """Fail closed unless all changed paths belong to a reviewed admission scope."""
+import argparse
+import json
+import subprocess
 import sys
+
+from verify_rennsteig_delta import TARGET, LOGO
 
 RTL_PATHS = frozenset({
     ".github/workflows/test-rtlplus-admission.yml",
@@ -23,11 +28,39 @@ RTL_PATHS = frozenset({
     "tests/test_release_scope.py",
 })
 
-def select(paths):
+RENNSTEIG_PATHS = frozenset({
+    ".github/workflows/test-release.yml",
+    ".github/workflows/test-rennsteig-logo.yml",
+    "config/logo-overrides.json",
+    "docs/rennsteig-logo-repair.md",
+    "scripts/select_release_scope.py",
+    "scripts/verify_rennsteig_delta.py",
+    "tests/test_release_scope.py",
+    "tests/test_rennsteig_logo.py",
+    "tests/test_rennsteig_delta.py",
+})
+
+def select(paths, base_overrides=None, head_overrides=None):
     paths = set(paths)
+    if (paths <= RENNSTEIG_PATHS and "config/logo-overrides.json" in paths
+            and isinstance(base_overrides, dict) and isinstance(head_overrides, dict)
+            and base_overrides.get(TARGET) != LOGO
+            and head_overrides == {**base_overrides, TARGET: LOGO}):
+        return "RENNSTEIG_LOGO_DELTA"
     if paths and paths <= RTL_PATHS and paths & {"scripts/refresh_free_rtlplus.py", "scripts/refresh_rtlplus_themes.py"}:
         return "RTL_DELTA"
     return "legacy-global"
 
 if __name__ == "__main__":
-    print(select(line.rstrip("\n") for line in sys.stdin if line.strip()))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base")
+    parser.add_argument("--head")
+    args = parser.parse_args()
+    paths = [line.rstrip("\n") for line in sys.stdin if line.strip()]
+    base = head = None
+    if args.base and args.head and set(paths) <= RENNSTEIG_PATHS and "config/logo-overrides.json" in paths:
+        def overrides(ref):
+            return json.loads(subprocess.check_output(
+                ["git", "show", f"{ref}:config/logo-overrides.json"]))
+        base, head = overrides(args.base), overrides(args.head)
+    print(select(paths, base, head))
