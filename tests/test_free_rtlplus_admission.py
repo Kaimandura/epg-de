@@ -1,12 +1,17 @@
 from datetime import datetime, timedelta, timezone
 import io
+import gzip
+import tempfile
+from unittest.mock import patch
 import http.client
 import sys
 import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from refresh_free_rtlplus import THEMES, read_candidates, refresh
+from refresh_free_rtlplus import (THEMES, OPEN_EPG_IDENTITIES, OPEN_EPG_SOURCE,
+                                 SOURCE, configured_fallback, read_candidates,
+                                 read_open_epg_cache, refresh)
 
 NOW = datetime(2026, 12, 27, 12, tzinfo=timezone.utc)
 
@@ -22,6 +27,23 @@ def feed():
                               stop=(start+timedelta(hours=1)).strftime("%Y%m%d%H%M%S +0000"))
             ET.SubElement(p, "title").text = "Unit-test fixture"
     return read_candidates(io.BytesIO(ET.tostring(root)))
+
+def open_feed():
+    root = ET.Element("tv")
+    primary_channels, primary_programmes = feed()
+    for cid, (sid, name) in OPEN_EPG_IDENTITIES.items():
+        channel = ET.SubElement(root, "channel", id=sid)
+        ET.SubElement(channel, "display-name").text = name
+        for record in primary_programmes[THEMES[cid][0]]:
+            p = ET.fromstring(ET.tostring(record))
+            p.set("channel", sid)
+            root.append(p)
+    return ET.tostring(root)
+
+
+def open_candidates():
+    return read_candidates(io.BytesIO(open_feed()), {sid for sid, _ in OPEN_EPG_IDENTITIES.values()})
+
 
 class Tests(unittest.TestCase):
     def setUp(self):
@@ -101,5 +123,90 @@ class Tests(unittest.TestCase):
         self.assertEqual([ET.tostring(n) for n in published],[ET.tostring(n) for n in self.root if n.get("id",n.get("channel"))=="RTLShine.de"])
         self.unchanged()
 
+    def test_open_epg_fallback_exact_mapping_and_single_read(self):
+        channels, records = feed()
+        records["rtlshine.de"].clear()
+        records["rtlhausgarten.de"].clear()
+        calls = []
+        def fallback():
+            calls.append(1)
+            return open_candidates()
+        report = refresh(self.root, NOW, fetch=lambda: (channels, records),
+                         fallback_fetch=fallback, check_logo=lambda _: None)
+        self.assertEqual(calls, [1])
+        self.assertTrue(all(r["status"] == "verified" for r in report))
+        by_id = {r["channel"]: r for r in report}
+        self.assertEqual(by_id["RTLComedy.de"]["source"], SOURCE)
+        self.assertEqual(by_id["RTLShine.de"]["source"], OPEN_EPG_SOURCE)
+        self.assertEqual(by_id["RTLHausGarten.de"]["source_id"], "RTLHausundGarten.de")
+        self.assertFalse(any(n.get("id") == "RTLHausundGarten.de" for n in self.root))
+        self.unchanged()
+
+    def test_open_epg_fallback_after_complete_primary_outage(self):
+        def fail():
+            raise OSError("primary unavailable")
+        report = refresh(self.root, NOW, fetch=fail, fallback_fetch=open_candidates,
+                         check_logo=lambda _: None)
+        self.assertTrue(all(r["status"] == "verified" and r["source"] == OPEN_EPG_SOURCE for r in report))
+        self.unchanged()
+
+    def test_open_epg_rejects_short_schedule_and_wrong_identity(self):
+        c, p = open_candidates()
+        p["RTLShine.de"] = p["RTLShine.de"][:10]
+        c["RTLComedy.de"][0].find("display-name").text = "Different station"
+        def fail():
+            raise OSError("primary unavailable")
+        report = refresh(self.root, NOW, fetch=fail, fallback_fetch=lambda: (c, p),
+                         check_logo=lambda _: None, public_snapshot=lambda: ET.Element("tv"))
+        self.assertEqual({r["channel"] for r in report if r["status"] == "verified"},
+                         {"RTLHausGarten.de", "AlleswaszaehltClassics.de"})
+        self.unchanged()
+
+    def test_open_epg_cache_gzip_and_approval(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "germany.xml.gz"
+            path.write_bytes(gzip.compress(open_feed()))
+            with patch.dict("os.environ", {"OPEN_EPG_DE_CACHE": str(path),
+                                          "OPEN_EPG_REDISTRIBUTION_APPROVED": "0"}):
+                self.assertIsNone(configured_fallback())
+            with patch.dict("os.environ", {"OPEN_EPG_DE_CACHE": str(path),
+                                          "OPEN_EPG_REDISTRIBUTION_APPROVED": "1"}):
+                c, p = configured_fallback()()
+                self.assertEqual(set(c), {sid for sid, _ in OPEN_EPG_IDENTITIES.values()})
+                self.assertEqual(len(p["RTLHausundGarten.de"]), 26)
+            path.write_bytes(b"not gzip")
+            with self.assertRaises(OSError):
+                read_open_epg_cache(path)
+
+    def test_open_epg_corrupt_cache_preserves_published(self):
+        published = ET.Element("tv")
+        refresh(published, NOW, fetch=feed, check_logo=lambda _: None)
+        original = [ET.tostring(n) for n in published]
+        calls = []
+        def fail():
+            raise OSError("primary unavailable")
+        def broken():
+            calls.append(1)
+            raise EOFError("truncated cache")
+        report = refresh(self.root, NOW, fetch=fail, fallback_fetch=broken,
+                         public_snapshot=lambda: published)
+        self.assertEqual(calls, [1])
+        self.assertTrue(all(r["status"] == "already_published_preserved_for_existing_gate" for r in report))
+        self.assertEqual(original, [ET.tostring(n) for n in self.root if n.get("id", n.get("channel")) in THEMES])
+        self.unchanged()
+
+    def test_open_epg_never_bypasses_logo_failure(self):
+        def unused():
+            self.fail("fallback must not load for a logo or master identity failure")
+        def logo(url):
+            if "rtlshine" in url:
+                raise ValueError("invalid logo")
+        report = refresh(self.root, NOW, fetch=feed, fallback_fetch=unused, check_logo=logo,
+                         public_snapshot=lambda: ET.Element("tv"))
+        self.assertEqual([r["channel"] for r in report if r["status"] != "verified"], ["RTLShine.de"])
+        self.unchanged()
+
+
 if __name__=="__main__":
     unittest.main()
+
