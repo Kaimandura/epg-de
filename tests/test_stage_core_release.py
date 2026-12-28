@@ -90,6 +90,37 @@ class StageCoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"freshness failed"):
             self.stage(check=fail)
         self.assertFalse((self.root/"out").exists())
+    def test_usa_updates_without_selecting_new_de(self):
+        manifest=json.loads(self.public[BASE+"release.json"])
+        manifest["producers"]["DE_CORE"]=self.manifests["DE_CORE"]
+        for name in RELEASE_SCOPES["DE_CORE"]:
+            self.public[BASE+name]=(self.bundle_dirs["DE_CORE"]/name).read_bytes()
+        self.public[BASE+"release.json"]=json.dumps(manifest).encode()
+        # The old USA fixture is intentionally not certified at the new policy:
+        # use its own historical policy here to exercise successful selection.
+        del self.api.data["/actions/workflows/update-de-core.yml/runs?branch=main&status=success&per_page=100"]
+        checked=[]
+        retained=stage_core(self.api,REPO,self.root/"out",self.root/"workspace","old",
+            fetch=self.public.__getitem__,check=lambda paths,now:checked.extend(paths) or {"status":"passed"},scope="USA")
+        self.assertEqual(set(checked),set(FILES["USA"]))
+        self.assertEqual(set(retained),set(FILES["DE"]))
+        for name in retained:
+            self.assertEqual((self.root/"out"/name).read_bytes(),self.public[BASE+name])
+        self.assertEqual(json.loads((self.root/"out/release.json").read_text())["fresh_scope"],sorted(FILES["USA"]))
+
+    def test_usa_quality_fails_without_modifying_de(self):
+        manifest=json.loads(self.public[BASE+"release.json"])
+        manifest["producers"]["DE_CORE"]=self.manifests["DE_CORE"]
+        for name in RELEASE_SCOPES["DE_CORE"]:
+            self.public[BASE+name]=(self.bundle_dirs["DE_CORE"]/name).read_bytes()
+        self.public[BASE+"release.json"]=json.dumps(manifest).encode()
+        def fail(paths,now):
+            self.assertEqual(set(paths),set(FILES["USA"]))
+            raise ValueError("USA logo failed")
+        with self.assertRaisesRegex(ValueError,"USA logo failed"):
+            stage_core(self.api,REPO,self.root/"out",self.root/"workspace","old",fetch=self.public.__getitem__,check=fail,scope="USA")
+        self.assertFalse((self.root/"out").exists())
+
     def test_refuses_concurrent_public_change(self):
         count=0
         def fetch(url):
