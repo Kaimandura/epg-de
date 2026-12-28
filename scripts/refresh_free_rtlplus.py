@@ -8,6 +8,8 @@ import http.client
 import zlib
 import io
 import json
+import os
+from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -27,6 +29,16 @@ THEMES = {
     "RTLHausGarten.de": ("rtlhausgarten.de", "RTL Haus Garten", "RTL Haus & Garten", "rtlhausgarten-hd-logo.svg?ver=1764753265"),
     "AlleswaszaehltClassics.de": ("alleswaszähltclassics.de", "Alles was zählt Classics", "Alles was zählt Classics", "alleswaszaehlt-hd-logo.svg?ver=1764928680"),
 }
+OPEN_EPG_SOURCE = "https://www.open-epg.com/files/germany.xml.gz"
+# Exact upstream identities; stable DE-Master IDs are deliberately unchanged.
+OPEN_EPG_IDENTITIES = {
+    "RTLComedy.de": ("RTLComedy.de", "RTL Comedy.de"),
+    "RTLShine.de": ("RTLShine.de", "RTL Shine.de"),
+    "RTLHausGarten.de": ("RTLHausundGarten.de", "RTL Haus und Garten.de"),
+    "AlleswaszaehltClassics.de": ("AlleswaszaehltClassics.de", "Alles was zählt Classics.de"),
+}
+SOURCE_ERRORS = (OSError, EOFError, ValueError, ET.ParseError, StopIteration,
+                 http.client.HTTPException, zlib.error, KeyError, TypeError, OverflowError)
 TIMESTAMP = re.compile(r"\d{14} [+-]\d{4}")
 MAX_XML = 256 * 1024 * 1024
 
@@ -39,16 +51,17 @@ class BoundedReader:
         result = self.stream.read(min(size, self.remaining + 1))
         self.remaining -= len(result)
         if self.remaining < 0:
-            raise ValueError("FreeEPG XML exceeds size limit")
+            raise ValueError("source XML exceeds size limit")
         return result
 
 
-def read_candidates(stream):
+def read_candidates(stream, ids=None):
     context = ET.iterparse(BoundedReader(stream), events=("start", "end"))
     _, root = next(context)
     if root.tag != "tv":
         raise ValueError("not XMLTV")
-    ids = {fields[0] for fields in THEMES.values()}
+    if ids is None:
+        ids = {fields[0] for fields in THEMES.values()}
     channels = {sid: [] for sid in ids}
     records = {sid: [] for sid in ids}
     depth = 1
@@ -79,10 +92,27 @@ def download():
         return read_candidates(stream)
 
 
-def verified(cid, channels, programmes, now):
-    sid, source_name, name, icon = THEMES[cid]
+def read_open_epg_cache(path):
+    """Read a shared, once-daily downloaded Germany feed; never download here."""
+    with gzip.open(path, "rb") as stream:
+        return read_candidates(stream, {sid for sid, _ in OPEN_EPG_IDENTITIES.values()})
+
+
+def configured_fallback():
+    """Distribution requires an explicitly authorized cache; no implicit network call."""
+    path = os.environ.get("OPEN_EPG_DE_CACHE")
+    if path and os.environ.get("OPEN_EPG_REDISTRIBUTION_APPROVED") == "1":
+        return lambda: read_open_epg_cache(Path(path))
+    return None
+
+
+def verified(cid, channels, programmes, now, *, identity=None):
+    if identity is None:
+        sid, source_name, _, _ = THEMES[cid]
+        identity = sid, "DE - " + source_name
+    sid, expected_name = identity
     rows = channels[sid]
-    if len(rows) != 1 or [n.text for n in rows[0].findall("display-name")] != ["DE - " + source_name]:
+    if len(rows) != 1 or [n.text for n in rows[0].findall("display-name")] != [expected_name]:
         raise ValueError("source channel identity mismatch")
     records = []
     for p in programmes[sid]:
@@ -116,7 +146,8 @@ def remove_target(root, cid):
             root.remove(node)
 
 
-def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_public_master):
+def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_public_master,
+            *, fallback_fetch=None):
     if root.tag != "tv" or now.tzinfo is None:
         raise ValueError("expected XMLTV and timezone-aware clock")
     report = []
@@ -137,15 +168,43 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
             status = "already_published_preserved_for_existing_gate"
         return {"channel": cid, "status": status, "reason": str(reason)}
 
+    # Load each source at most once per refresh. Never combine partial schedules
+    # from different upstreams, or fall back on a failed logo/identity conflict.
+    if fallback_fetch is None and fetch is download:
+        fallback_fetch = configured_fallback()
+    primary, primary_error = None, None
+    fallback, fallback_error, fallback_attempted = None, None, False
     try:
-        channels, programmes = fetch()
-    except (OSError, EOFError, ValueError, ET.ParseError, StopIteration, http.client.HTTPException, zlib.error) as exc:
-        # A failed optional source cannot fail the main producer. Do not retain
-        # unverified staging data of these new, separately admitted candidates.
-        return [defer(cid, exc, "deferred_source") for cid in THEMES]
+        primary = fetch()
+    except SOURCE_ERRORS as exc:
+        primary_error = exc
     for cid, (sid, _, name, icon) in THEMES.items():
+        source, source_id = SOURCE, sid
         try:
-            records, assessment = verified(cid, channels, programmes, now)
+            if primary_error is not None:
+                raise primary_error
+            records, assessment = verified(cid, *primary, now)
+        except SOURCE_ERRORS as exc:
+            if fallback_fetch is None:
+                report.append(defer(cid, exc, "deferred_source" if primary_error is not None else "deferred_candidate"))
+                continue
+            try:
+                if not fallback_attempted:
+                    fallback_attempted = True
+                    try:
+                        fallback = fallback_fetch()
+                    except SOURCE_ERRORS as err:
+                        fallback_error = err
+                if fallback_error is not None:
+                    raise fallback_error
+                identity = OPEN_EPG_IDENTITIES[cid]
+                records, assessment = verified(cid, *fallback, now, identity=identity)
+                source, source_id = OPEN_EPG_SOURCE, identity[0]
+            except SOURCE_ERRORS as err:
+                reason = f"FreeEPG: {exc}; Open-EPG cache: {err}"
+                report.append(defer(cid, reason, "deferred_source" if primary_error is not None else "deferred_candidate"))
+                continue
+        try:
             check_logo(LOGO + icon)
             existing = [c for c in root.findall("channel") if c.get("id") == cid]
             if len(existing) > 1 or (existing and name not in [n.text for n in existing[0].findall("display-name")]):
@@ -157,7 +216,7 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
             index = next((i for i,n in enumerate(root) if n.tag == "programme"), len(root))
             root.insert(index, channel)
             root.extend(records)
-            report.append({"channel": cid, "status": "verified", "source": SOURCE, "source_id": sid,
+            report.append({"channel": cid, "status": "verified", "source": source, "source_id": source_id,
                            "programmes": len(records), "contiguous_until": assessment.contiguous_until.isoformat(),
                            "gaps": 0, "overlaps": 0})
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError, OverflowError, http.client.HTTPException) as exc:
@@ -168,7 +227,19 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audit-open-epg", type=Path, help="read-only audit of a locally supplied Germany XMLTV gzip")
+    args = parser.parse_args()
     root = ET.Element("tv")
-    report = refresh(root, datetime.now(timezone.utc))
+    if args.audit_open_epg:
+        def unavailable():
+            raise OSError("FreeEPG omitted in read-only Open-EPG audit")
+        report = refresh(root, datetime.now(timezone.utc), fetch=unavailable,
+                         fallback_fetch=lambda: read_open_epg_cache(args.audit_open_epg),
+                         public_snapshot=lambda: ET.Element("tv"))
+    else:
+        report = refresh(root, datetime.now(timezone.utc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
     raise SystemExit(0 if all(r["status"] == "verified" for r in report) else 1)
+
