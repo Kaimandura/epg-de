@@ -11,15 +11,19 @@ import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from release_policy import timestamp
+from channel_lifecycle import now_utc, retired_ids, retirement_reason, rename_channel
 
 
-def sanitize(source, output):
+def sanitize(source, output, lifecycle=False, now=None):
+    now = now or now_utc()
+    retired = retired_ids(now) if lifecycle else set()
     if output.exists():
         raise ValueError('output must not exist')
     output.parent.mkdir(parents=True,exist_ok=True)
-    total=rejected=0
+    total=rejected=retired_programmes=retired_channels=renamed=0
     rejection_path=output.with_suffix('.rejected.jsonl')
-    with source.open('rb') as stream, output.open('wb') as target, rejection_path.open('w',encoding='utf-8') as evidence:
+    lifecycle_path=output.with_suffix('.lifecycle.jsonl')
+    with source.open('rb') as stream, output.open('wb') as target, rejection_path.open('w',encoding='utf-8') as evidence, lifecycle_path.open('w',encoding='utf-8') as lifecycle_evidence:
         iterator=ET.iterparse(stream,events=('start','end'))
         _,root=next(iterator)
         if root.tag!='tv':
@@ -29,6 +33,18 @@ def sanitize(source, output):
         for event,node in iterator:
             if event!='end' or node.tag not in ('channel','programme'):
                 continue
+            reason = retirement_reason(node, now, retired) if lifecycle else None
+            if reason:
+                if node.tag == 'programme': retired_programmes += 1
+                else: retired_channels += 1
+                lifecycle_evidence.write(json.dumps({'reason':reason,'source_xml':ET.tostring(node,encoding='unicode')},ensure_ascii=False)+'\n')
+                root.remove(node)
+                continue
+            if lifecycle and node.tag == 'channel':
+                original = ET.tostring(node,encoding='unicode')
+                if rename_channel(node, now):
+                    renamed += 1
+                    lifecycle_evidence.write(json.dumps({'reason':'confirmed_rename','source_xml':original},ensure_ascii=False)+'\n')
             reasons=[]
             if node.tag=='programme':
                 total+=1
@@ -56,7 +72,8 @@ def sanitize(source, output):
         with path.open('rb') as stream:
             return hashlib.file_digest(stream,'sha256').hexdigest()
     report={'input_programmes':total,'retained_programmes':total-rejected,'quarantined_programmes':rejected,
-            'input_sha256':digest(source),'output_sha256':digest(output),'evidence_sha256':digest(rejection_path),
+            'lifecycle_retired_programmes':retired_programmes,'lifecycle_retired_channels':retired_channels,'lifecycle_renamed_channels':renamed,
+            'lifecycle_evidence_sha256':digest(lifecycle_path),'input_sha256':digest(source),'output_sha256':digest(output),'evidence_sha256':digest(rejection_path),
             'status':'passed' if total and rejected/total<=.01 else 'failed'}
     output.with_suffix('.quarantine.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     if report['status']!='passed':
@@ -68,8 +85,9 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--source',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--channel-lifecycle',action='store_true')
     args=parser.parse_args()
-    print(json.dumps(sanitize(args.source,args.output)))
+    print(json.dumps(sanitize(args.source,args.output,lifecycle=args.channel_lifecycle)))
 
 
 if __name__=='__main__':

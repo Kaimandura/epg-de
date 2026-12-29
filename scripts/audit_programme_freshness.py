@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
+from channel_lifecycle import ends
 
 PRODUCTS = {
     "CH": {"ch": 4},
@@ -85,6 +86,13 @@ def audit_file(path, now, default_hours, require_silverline=False):
     for cid in sorted(channels):
         hours = 24 if require_silverline and cid == "Silverline.de" else default_hours
         target = now + timedelta(hours=hours)
+        cutoff = ends().get(cid)
+        if cutoff is not None:
+            if now >= cutoff:
+                issues.append({"type": "retired_channel_present", "channel": cid})
+            else:
+                target = min(target, cutoff)
+                hours = (target - now).total_seconds() / 3600
         until = contiguous_end(schedules.get(cid, []), now, target)
         if until < target:
             gaps.append({"channel": cid, "required_hours": hours,

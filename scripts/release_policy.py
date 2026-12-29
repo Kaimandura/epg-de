@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from country_scope import is_swiss_id
+from channel_lifecycle import retired_ids
 
 FILES = {
     "CH": {"CH-MASTER.xml.gz": "ch.xml.gz"},
@@ -163,6 +164,7 @@ def validate_file_set(names, region, extra=()):
 MAGENTA_REQUIRED = ["MagentaSport.de@SD", "MagentaTV.de@MSSport",
                     *[f"MagentaTV.de@MyTeamTVSport{i:02d}" for i in range(1, 19)],
                     "MagentaTV.de@SkySportKompakt1", "LiloTV.de@SD"]
+MAGENTA_REQUIRED = [cid for cid in MAGENTA_REQUIRED if cid not in retired_ids()]
 
 
 def name_key(value):

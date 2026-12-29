@@ -394,7 +394,28 @@ def main():
     report = reconcile(paths,args.output,args.region,args.mapping)
     if args.baseline:
         baseline_paths={label:args.baseline/stem for label,stem in RELEASE_SCOPES[args.region].items() if (args.baseline/stem).exists()}
-        baseline_report=reconcile(baseline_paths,args.output/'baseline',args.region,args.baseline_mapping)
+        lifecycle_baseline = None
+        if args.region in {'DE', 'DE_CORE'}:
+            # Apply the same effective-date scope to immutable historical LKG
+            # inputs, preserving removed nodes rather than rewriting committed files.
+            from channel_lifecycle import filter_baseline, now_utc
+            filtered = {}
+            now = now_utc()
+            lifecycle_baseline = {"checked_at": now.isoformat(), "products": {}}
+            def sha(path):
+                with path.open('rb') as stream:
+                    return hashlib.file_digest(stream,'sha256').hexdigest()
+            for label, path in baseline_paths.items():
+                dest = args.output/'lifecycle-baseline'/RELEASE_SCOPES[args.region][label]
+                filter_baseline(path, dest, now)
+                filtered[label] = dest
+                lifecycle_baseline['products'][label] = {
+                    'original_sha256': sha(path), 'filtered_sha256': sha(dest),
+                    'archive_sha256': sha(dest.with_suffix('.lifecycle.jsonl')),
+                }
+            baseline_report=reconcile(filtered,args.output/'baseline',args.region,args.baseline_mapping)
+        else:
+            baseline_report=reconcile(baseline_paths,args.output/'baseline',args.region,args.baseline_mapping)
         try:
             migrations = compare_lkg(report,baseline_report,args.region)
         except ValueError as exc:
@@ -404,6 +425,8 @@ def main():
             raise
         report['lkg']={'status':'passed','baseline_outputs':baseline_report['outputs'],
                        'ownership_migrations': migrations}
+        if lifecycle_baseline is not None:
+            report['lifecycle_baseline'] = lifecycle_baseline
         (args.output/'reconciliation.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     if args.region == 'DE_CORE' and args.baseline:
         # Keep a visible inventory of old Pluto-specific Master identities which

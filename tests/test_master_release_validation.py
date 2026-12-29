@@ -40,9 +40,10 @@ class MasterReleaseValidation(unittest.TestCase):
         for name in ("validate_de_master.sh", "validate_epg.py", "audit_epg_quality.py",
                      "cleanup_published_epgs.py", "validate_channel_namespace.py",
                      "audit_programme_freshness.py", "finalize_master_epg.py",
-                     "country_scope.py", "isolate_platform_candidates.py"):
+                     "country_scope.py", "isolate_platform_candidates.py", "channel_lifecycle.py"):
             shutil.copyfile(ROOT/"scripts"/name, self.root/"scripts"/name)
         shutil.copyfile(ROOT/"config/master-cleanup.json", self.root/"config/master-cleanup.json")
+        shutil.copyfile(ROOT/"config/channel-lifecycle.json", self.root/"config/channel-lifecycle.json")
         self.guide("epg/de.xml.gz", 50)
         self.guide("build/validated-input-de/de.xml.gz", 25)
 
@@ -91,8 +92,11 @@ class MasterReleaseValidation(unittest.TestCase):
     def test_final_rejects_removed_lilo_tv(self):
         self.guide("build/reconciled-de/de.xml.gz",40,omit="LiloTV.de@SD")
         result=self.run_stage("final")
-        self.assertNotEqual(result.returncode,0)
-        self.assertIn("Required channel missing: LiloTV.de@SD",result.stdout+result.stderr)
+        if datetime.now(timezone.utc) < datetime.fromisoformat("2027-01-01T00:00:00+01:00"):
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn("Required channel missing: LiloTV.de@SD",result.stdout+result.stderr)
+        else:
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_final_rejects_removed_sportdigital_fussball_2(self):
         self.guide("build/reconciled-de/de.xml.gz",40,omit="SportdigitalFUSSBALL2.de@HD")
