@@ -36,6 +36,28 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(len([p for p in ET.parse(output).findall('programme') if p.get('channel')=='LiloTV.de@SD']),1)
         self.assertEqual(audit_file(output.with_suffix('.xml.gz'),BEFORE,4)['status'],'passed')
 
+    def test_straddling_closure_retains_original_until_cutoff(self):
+        root=ET.parse(self.source).getroot()
+        original=next(p for p in root.findall('programme') if p.get('channel')=='LiloTV.de@SD')
+        original.set('stop','20270101010000 +0100')
+        self.source.write_bytes(ET.tostring(root))
+        output=self.root/'straddle.xml'
+        sanitize(self.source,output,lifecycle=True,now=BEFORE)
+        rows=[p for p in ET.parse(output).findall('programme') if p.get('channel')=='LiloTV.de@SD']
+        self.assertEqual(len(rows),1)
+        self.assertEqual(ET.tostring(rows[0]).strip(),ET.tostring(original).strip())
+        self.assertEqual(audit_file(output.with_suffix('.xml.gz'),BEFORE,4)['status'],'passed')
+        baseline=self.root/'straddle-source.xml.gz'
+        baseline.write_bytes(gzip.compress(self.source.read_bytes()))
+        filtered=self.root/'straddle-filtered.xml.gz'
+        filter_baseline(baseline,filtered,BEFORE)
+        records=ET.fromstring(gzip.decompress(filtered.read_bytes())).findall('programme')
+        self.assertEqual([ET.tostring(p).strip() for p in records if p.get('channel')=='LiloTV.de@SD'],[ET.tostring(original).strip()])
+        after=self.root/'straddle-after.xml'
+        sanitize(self.source,after,lifecycle=True,now=AFTER)
+        self.assertNotIn('LiloTV.de@SD',self.ids(after))
+        self.assertFalse(any(p.get('channel')=='LiloTV.de@SD' for p in ET.parse(after).findall('programme')))
+
     def test_after_cutoff_exact_records_preserved_and_rename(self):
         output=self.root/'after.xml'; r=sanitize(self.source,output,lifecycle=True,now=AFTER)
         self.assertEqual(self.ids(output),{'CrimeTime.de@SD','DMF.de@SD','ZDFneo.de@HD','SkyAtlantic.de@HD','Other.de@SD'})

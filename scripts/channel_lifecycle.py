@@ -53,8 +53,9 @@ def retirement_reason(node, now, retired=None):
     cid = node.get('id') if node.tag == 'channel' else node.get('channel')
     if cid in (retired if retired is not None else retired_ids(now)):
         return 'confirmed_linear_end'
-    # Ignore all content after the confirmed closure, but do not truncate
-    # or retime a programme that straddles the boundary. Preserve that row.
+    # Reject programmes starting at or after the confirmed closure. Before
+    # closure, retain an original straddling programme unchanged: its
+    # pre-cutoff coverage is still valid. At closure retire the entire ID.
     cutoff = ends().get(cid)
     if cutoff is not None and node.tag == 'programme':
         try:
@@ -62,7 +63,7 @@ def retirement_reason(node, now, retired=None):
             stop = datetime.strptime(node.get('stop', ''), '%Y%m%d%H%M%S %z')
         except ValueError:
             return None  # ordinary integrity gate handles malformed data
-        if start >= cutoff or stop > cutoff:
+        if start >= cutoff:
             return 'programme_beyond_confirmed_linear_end'
     return None
 
