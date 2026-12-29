@@ -9,12 +9,20 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import xml.etree.ElementTree as ET
 from epg_schedule_quality import assess_schedule
+from repair_exact_leading_gap import original_prefix, adequate
 
 REGIONS = ("de", "at", "ch")
+PREFIX_REPAIR_IDS = frozenset({
+    "SamsungTVPlus.at.AT2200004OF",
+    "SamsungTVPlus.at.AT4400005XG",
+    "SamsungTVPlus.de.DE4400005PI",
+    "SamsungTVPlus.ch.CH4400005U9",
+})
 
 def refresh(root, candidates, sources, now):
     old_channels = {c.get("id"): c for c in root.findall("channel")}
     replacements = {}
+    prefixes = {}
     evidence = {"refreshed": [], "not_refreshed": []}
     by_region = {}
     for region, src in sources.items():
@@ -47,6 +55,22 @@ def refresh(root, candidates, sources, now):
             continue
         assessment = assess_schedule(nodes, now, 4, timedelta(0), minimum_contiguous_hours=4)
         if not assessment.adequate:
+            # The full source may contain unrelated historical overlaps. Only
+            # recover an independently verified, exact omitted leading record
+            # when the existing channel will pass all original schedule gates.
+            if cid in PREFIX_REPAIR_IDS and cid in old_channels:
+                existing = [p for p in root.findall("programme") if p.get("channel") == cid]
+                bridge = original_prefix(existing, nodes, now, delimiters=(":", " - ", " | "))
+                if bridge:
+                    for p in bridge:
+                        p.set("channel", cid)
+                    prefixes[cid] = bridge
+                    evidence["refreshed"].append({
+                        "id": cid, "source": expected, "method": "original_source_prefix",
+                        "programmes": len(bridge),
+                        "original_records": [{"start":p.get("start"),"stop":p.get("stop"),
+                                              "title":p.findtext("title")} for p in bridge]})
+                    continue
             evidence["not_refreshed"].append({"id":cid,"reason":"source_quality_failed"})
             continue
         if cid not in old_channels:
@@ -68,6 +92,8 @@ def refresh(root, candidates, sources, now):
             root.remove(p)
     for cid in sorted(replacements):
         root.extend(replacements[cid])
+    for cid in sorted(prefixes):
+        root.extend(prefixes[cid])
     return evidence
 
 def main():

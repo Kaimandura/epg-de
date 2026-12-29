@@ -183,6 +183,9 @@ jobs:
           done
           python scripts/refresh_samsung_programmes.py --master build/publish/de.xml --candidates build/candidates.json --source-dir build/samsung-current --report build/priority/samsung-refresh.json
 
+      - name: Repair verified Pet Collective source-window omission independently
+        run: python scripts/refresh_pet_collective.py --master build/publish/de.xml --report build/priority/pet-collective-refresh.json
+
       - name: Normalize final display names and export platform EPG subsets
         run: |
           python scripts/export_platform_epgs.py \
@@ -258,6 +261,7 @@ jobs:
             build/publish/coverage.csv
             build/priority/master-freshness.json
             build/priority/samsung-refresh.json
+            build/priority/pet-collective-refresh.json
             build/priority/verified-refresh.json
             build/priority/exact-provider-refresh.json
             build/priority/crimetime-refresh.json
