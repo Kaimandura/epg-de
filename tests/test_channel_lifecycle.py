@@ -74,6 +74,29 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual({c.get('id') for c in ET.fromstring(gzip.decompress(dest.read_bytes())).findall('channel')},{'CrimeTime.de@SD','DMF.de@SD','ZDFneo.de@HD','SkyAtlantic.de@HD','Other.de@SD'})
         self.assertEqual(gzip.decompress(baseline.read_bytes()),self.source.read_bytes())
 
+    def test_bvn_confirmed_linear_end_preserves_neighbouring_channel(self):
+        root=ET.parse(self.source).getroot()
+        for cid in ('BVN.nl@SD','OtherDutch.nl@SD'):
+            c=ET.SubElement(root,'channel',id=cid)
+            ET.SubElement(c,'display-name').text=cid
+            for a,b in [('20261231210000 +0100','20270101000000 +0100'),('20270101000000 +0100','20270101050000 +0100')]:
+                p=ET.SubElement(root,'programme',channel=cid,start=a,stop=b)
+                ET.SubElement(p,'title').text='Original'
+        self.source.write_bytes(ET.tostring(root))
+        before=self.root/'bvn-before.xml'
+        sanitize(self.source,before,lifecycle=True,now=BEFORE)
+        self.assertIn('BVN.nl@SD',self.ids(before))
+        self.assertEqual(len([p for p in ET.parse(before).findall('programme') if p.get('channel')=='BVN.nl@SD']),1)
+        after=self.root/'bvn-after.xml'
+        sanitize(self.source,after,lifecycle=True,now=AFTER)
+        self.assertNotIn('BVN.nl@SD',self.ids(after))
+        self.assertIn('OtherDutch.nl@SD',self.ids(after))
+        self.assertEqual(
+            [ET.tostring(p).strip() for p in ET.parse(after).findall('programme') if p.get('channel')=='OtherDutch.nl@SD'],
+            [ET.tostring(p).strip() for p in root.findall('programme') if p.get('channel')=='OtherDutch.nl@SD'])
+        self.assertNotIn('BVN.nl@SD',retired_ids(BEFORE))
+        self.assertIn('BVN.nl@SD',retired_ids(AFTER))
+
     def test_untouched_sibling_without_opt_in(self):
         output=self.root/'raw.xml'; sanitize(self.source,output)
         self.assertEqual(self.ids(output),self.ids(self.source))
