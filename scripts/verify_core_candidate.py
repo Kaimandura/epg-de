@@ -22,7 +22,8 @@ from verify_deployed_release import download
 
 CANDIDATE_WORKFLOW = "test-live-de-core.yml"
 CANDIDATE_BRANCH = "fix/de-core-independent"
-CANDIDATE_BRANCHES = {CANDIDATE_BRANCH, "repair/arirang-logo-de-release-20261223"}
+CANDIDATE_BRANCHES = {CANDIDATE_BRANCH, "repair/arirang-logo-de-release-20261223",
+                      "repair/de-four-live-gaps-20261230"}
 
 
 def select_candidate(api, repository, head, wait_minutes=250, branch=CANDIDATE_BRANCH):
@@ -134,3 +135,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

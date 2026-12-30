@@ -561,6 +561,24 @@
       "lang": "de",
       "expected_source_name": "SPORTDIGITAL FUSSBALL 2",
       "evidence": "2026-12-26: direct CH1 XMLTV contains exact channel and 50 source programmes, 32 exact UTC start/stop/title matches with Blue 2100 (artifact 17913629507). Broadcaster start.sportdigital.de/tvprogramm/sdf2 confirms Sivasspor - Samsunspor 12:30–14:30 CET covering the old gap at 14:26 CET. Continuous through 2026-12-29 05:00 UTC. Direct XMLTV key absent in current iptv-org CH1 catalogue, so only use identity-checked late refresh; never substitute Sportdigital FUSSBALL or Sportdigital1+."
+    },
+    {
+      "xmltv_id": "RaiNews24.it@SD",
+      "name": "RAI News 24",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Rai.News.24.ch",
+      "lang": "it",
+      "expected_source_name": "Rai News 24",
+      "evidence": "2026-12-30: live CH1 source has 287 records, 200 exact UTC intervals and 184 identical timed titles against Sky DE#4216 in artifact 18236668731; covers the 12:40–13:00 UTC gap and continues to Jan 2 04:30 UTC. Native SD receiver ID retained."
+    },
+    {
+      "xmltv_id": "StingrayClassica.ca@SD",
+      "name": "Stingray Classica",
+      "site": "epgshare01.online",
+      "site_id": "CH1#Stingray.Classica.D.ch",
+      "lang": "de",
+      "expected_source_name": "Stingray Classica D",
+      "evidence": "2026-12-30: live German-language CH1 feed has 110 records, 72 exact UTC intervals AND identical titles against Blue 102 in artifact 18236668731; covers initial gap and continues to Jan 2 04:17 UTC. Do not select French/Italian variants."
     }
   ]
 }

@@ -15,7 +15,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
-from refresh_verified_de_programmes import deduplicate, evaluate, programme
+from refresh_verified_de_programmes import deduplicate, evaluate, programme, fetch
 from refresh_rtlplus_themes import refresh as refresh_rtlplus, load_logo_urls
 from refresh_free_rtlplus import refresh as refresh_free_rtlplus
 
@@ -43,7 +43,33 @@ XITE_GRID = '68965c76e4a79cd0c3f845da'
 PLEX_EXACT = {
     'FIFAPlus.uk@UnitedStates': '66628d4a8dfc36b8c8a399c4',
     'GrjngoWesternMovies.de@SD': '63489a771159f6a5ce819b7b',
+    # French grid, independently verified against upstream and live 30 Dec
+    # grid: 7 exact timed occurrences in incident artifact 18236668731.
+    'FIFAPlus.uk@French': '666340ce76ca410aa18e705b',
 }
+PLEX_REGIONS = {'FIFAPlus.uk@French': ('fr', 'fr')}
+INSPECTOR = 'InspectorGadget.us@UK'
+ROKU_SITE_ID = 'Roku/all#5c39abf0f5066308b08d741a5e98671b'
+ROKU_URL = 'https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Roku/all.xml'
+
+def parse_roku_inspector(data):
+    # The source contains the already verified exact regional station;
+    # read its intact schedule rather than the grabber's future-only filter.
+    root = ET.fromstring(data)
+    if root.tag != 'tv':
+        raise ValueError('not XMLTV')
+    sid = ROKU_SITE_ID.split('#', 1)[1]
+    matches = [c for c in root.findall('channel') if c.get('id') == sid]
+    if len(matches) != 1 or 'Inspector Gadget' not in [
+            (n.text or '').strip() for n in matches[0].findall('display-name')]:
+        raise ValueError('Roku exact Inspector Gadget identity mismatch')
+    records = [p for p in root.findall('programme') if p.get('channel') == sid]
+    if not records:
+        raise ValueError('empty exact Roku schedule')
+    for p in records:
+        p.set('channel', INSPECTOR)
+    return deduplicate(records)
+
 
 
 
@@ -125,7 +151,7 @@ def best_plex_daily(cid, grids, now):
     return max(choices, key=lambda x:x[0])[1]
 
 
-def refresh(root, now, epg_root, download=get):
+def refresh(root, now, epg_root, download=get, xml_download=fetch):
     current = defaultdict(list)
     for p in root.findall('programme'):
         current[p.get('channel')].append(p)
@@ -176,7 +202,8 @@ def refresh(root, now, epg_root, download=get):
         entry = {'channel': cid, 'site': 'plex.tv', 'site_id': grid}
         report.append(entry)
         try:
-            exact_mapping(epg_root / 'sites/plex.tv/plex.tv_us.channels.xml', cid, grid, 'en')
+            region, lang = PLEX_REGIONS.get(cid, ('us', 'en'))
+            exact_mapping(epg_root / f'sites/plex.tv/plex.tv_{region}.channels.xml', cid, grid, lang)
             day = now.astimezone(timezone.utc).date()
             grids, sources, errors = {}, [], []
             for delta in (-1, 0, 1, 2):
@@ -190,6 +217,16 @@ def refresh(root, now, epg_root, download=get):
                     errors.append({'date': str(wanted), 'error': str(exc)})
             entry.update(sources=sources, source_errors=errors)
             replace(cid, best_plex_daily(cid, grids, now), entry)
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as exc:
+            failure(entry, exc)
+    if needs(INSPECTOR):
+        entry = {'channel': INSPECTOR, 'site': 'i.mjh.nz', 'site_id': ROKU_SITE_ID,
+                 'source': ROKU_URL}
+        report.append(entry)
+        try:
+            exact_mapping(epg_root / 'sites/i.mjh.nz/i.mjh.nz_roku.channels.xml',
+                          INSPECTOR, ROKU_SITE_ID, 'en')
+            replace(INSPECTOR, parse_roku_inspector(xml_download(ROKU_URL)), entry)
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as exc:
             failure(entry, exc)
     if needs(XITE):
@@ -235,3 +272,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+
