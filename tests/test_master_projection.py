@@ -84,6 +84,34 @@ class MasterProjectionTests(unittest.TestCase):
         self.assertTrue(all(r["canonical_id"] == NATIVE for r in mapping))
         self.assertEqual(compare_lkg(report, report, "DE_CORE"), [])
 
+    def test_deluxe_rap_native_and_regional_receiver_ids_remain_distinct(self):
+        # The satellite withdrawal did not end the IPTV service. Exact-head
+        # run 52772238864 partly collapsed the three regional identities,
+        # then its output audit rejected the inconsistent owner grouping.
+        native = "DeluxeRap.de@SD"
+        provider = ["SamsungTVPlus.at.ATBD3800001SY",
+                    "SamsungTVPlus.de.DEBD3800001QD",
+                    "SamsungTVPlus.ch.CHBD38000019N"]
+        name = "Deluxe Rap"
+        schedule = list(enumerate(["All 4 Rap", "Total Rap", "Rap Night", "Get Up", "All 4 Rap"]))
+        guide(self.paths[MASTER], [(native, name + " HD", schedule),
+                                   ("Silverline.de", "Silverline", [(0, "Movie")])])
+        guide(self.paths[SAMSUNG], [(cid, name, schedule[1:4]) for cid in provider])
+        out = self.root / "rap-out"
+        result = reconcile(self.paths, out, "DE_CORE")
+        self.assertEqual(result["status"], "passed")
+        master, samsung = read(out/"de.xml.gz"), read(out/"samsung.xml.gz")
+        master_ids = {c.get("id") for c in master.findall("channel")}
+        self.assertTrue({native, *provider[:2]} <= master_ids)
+        self.assertNotIn(provider[2], master_ids)  # Swiss scope remains separate.
+        self.assertEqual({c.get("id") for c in samsung.findall("channel")}, set(provider))
+        self.assertEqual([p.findtext("title") for p in master.findall("programme")
+                          if p.get("channel") == native], [t for _, t in schedule])
+        for cid in provider:
+            self.assertEqual([p.findtext("title") for p in samsung.findall("programme")
+                              if p.get("channel") == cid], [t for _, t in schedule[1:4]])
+        self.assertEqual(result["audit"]["identity_violations"], [])
+
     def test_verified_samsung_fallback_retains_master_id(self):
         self.make_inputs(native=False, at=False)
         out = self.root/"out"

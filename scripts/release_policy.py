@@ -216,7 +216,13 @@ IDs (including US callsigns) are otherwise left intact.
     # Bundesliga's main channel and numbered event feeds can air identical
     # programmes temporarily but are not the same receiver identity.
     receiver = cid.casefold()
-    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd"}:
+    # Deluxe Rap still operates via IPTV following its Astra withdrawal.
+    # Run 52772238864 merged its native ID into one regional Samsung group
+    # and failed the output identity audit. Preserve the already-published
+    # native receiver ID independently of Samsung's regional IDs, even
+    # during simulcasts; same-ID owner/Master copies still reconcile.
+    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd",
+                    "deluxerap.de@sd"}:
         return "receiver:" + receiver
     if re.fullmatch(r"skysportbundesliga[0-9]*\.de@(?:sd|hd|uhd)", receiver):
         return "receiver:" + receiver
