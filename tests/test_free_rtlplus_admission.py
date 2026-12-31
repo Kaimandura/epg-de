@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from refresh_free_rtlplus import (THEMES, OPEN_EPG_IDENTITIES, OPEN_EPG_SOURCE,
                                  SOURCE, configured_fallback, read_candidates,
-                                 read_open_epg_cache, refresh)
+                                 read_open_epg_cache, refresh, WAIPU_IDENTITIES, WAIPU_GRID, waipu_candidates)
 
 NOW = datetime(2026, 12, 27, 12, tzinfo=timezone.utc)
 
@@ -162,6 +162,25 @@ class Tests(unittest.TestCase):
                          {"RTLHausGarten.de", "AlleswaszaehltClassics.de"})
         self.unchanged()
 
+    def test_waipu_exact_fallback_and_conflicting_grid_rejected(self):
+        cid = "RTLComedy.de"
+        sid, name = WAIPU_IDENTITIES[cid]
+        catalog = {"stations":[{"id":sid,"displayName":name}]}
+        slots = [{"id":str(i),"startTime":(NOW+timedelta(hours=i-1)).isoformat(),
+                  "stopTime":(NOW+timedelta(hours=i)).isoformat(),"title":"Fixture"} for i in range(26)]
+        data = waipu_candidates(cid,NOW,catalog,lambda _:slots)
+        c,p = feed()
+        c[THEMES[cid][0]].clear()
+        report = refresh(self.root,NOW,fetch=lambda:(c,p),
+                         waipu_fetch=lambda _:data, check_logo=lambda _:None)
+        self.assertEqual(report[0]["source"],WAIPU_GRID)
+        self.assertEqual(report[0]["source_id"],sid)
+        self.unchanged()
+        with self.assertRaises(ValueError):
+            waipu_candidates(cid,NOW,{"stations":[{"id":sid,"displayName":"Wrong"}]},lambda _:slots)
+        with self.assertRaises(ValueError):
+            waipu_candidates(cid,NOW,catalog,lambda _:slots+[{**slots[0],"title":"Conflict"}])
+
     def test_open_epg_cache_gzip_and_approval(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "germany.xml.gz"
@@ -209,4 +228,5 @@ class Tests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
 

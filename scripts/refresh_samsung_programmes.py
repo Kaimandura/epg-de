@@ -9,8 +9,44 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import xml.etree.ElementTree as ET
 from epg_schedule_quality import assess_schedule
+from audit_epg_quality import parse_xmltv_time
 
 REGIONS = ("de", "at", "ch")
+
+# 31 Dec 2026: the three exact CNN regional source IDs deliver overlapping
+# listings; do not infer which conflicting programme is correct.
+CNN_IDS = {"SamsungTVPlus.at.ATBD800001VA", "SamsungTVPlus.de.DEBD800001S4",
+           "SamsungTVPlus.ch.CHBD800001D0"}
+
+
+def cnn_unambiguous_window(nodes, now):
+    """Retain only a genuine continuous window disjoint from every conflict."""
+    timed = [(parse_xmltv_time(p.get("start")), parse_xmltv_time(p.get("stop")), p) for p in nodes]
+    if any(a is None or b is None or a >= b for a,b,_ in timed):
+        return []
+    timed.sort(key=lambda t:(t[0],t[1]))
+    conflict = set()
+    for i,(start,stop,_) in enumerate(timed):
+        for j in range(i+1,len(timed)):
+            if timed[j][0] >= stop:
+                break
+            conflict.update((i,j))
+    runs = []
+    current = []
+    for i,(start,stop,p) in enumerate(timed):
+        if i in conflict or (current and current[-1][1] != start):
+            if current:
+                runs.append(current)
+            current = []
+        if i not in conflict:
+            current.append((start,stop,p))
+    if current:
+        runs.append(current)
+    for run in runs:
+        if run[0][0] <= now < run[-1][1]:
+            return [p for _,_,p in run]
+    return []
+
 
 def refresh(root, candidates, sources, now):
     old_channels = {c.get("id"): c for c in root.findall("channel")}
@@ -46,6 +82,15 @@ def refresh(root, candidates, sources, now):
             evidence["not_refreshed"].append({"id":cid,"reason":"missing_source_schedule"})
             continue
         assessment = assess_schedule(nodes, now, 4, timedelta(0), minimum_contiguous_hours=4)
+        excluded = []
+        if (not assessment.adequate and cid in CNN_IDS and assessment.overlap_count
+                and not assessment.invalid_count and not assessment.duplicate_count):
+            window = cnn_unambiguous_window(nodes, now)
+            candidate = assess_schedule(window, now, 4, timedelta(0), minimum_contiguous_hours=4)
+            if candidate.adequate:
+                chosen = set(window)
+                excluded = [ET.tostring(p, encoding="unicode") for p in nodes if p not in chosen]
+                nodes, assessment = window, candidate
         if not assessment.adequate:
             evidence["not_refreshed"].append({"id":cid,"reason":"source_quality_failed"})
             continue
@@ -63,6 +108,9 @@ def refresh(root, candidates, sources, now):
             replacements[cid].append(row)
         evidence["refreshed"].append({"id":cid,"source":expected,"programmes":len(nodes),
                                      "contiguous_until":assessment.contiguous_until.isoformat()})
+        if excluded:
+            evidence["refreshed"][-1].update(
+                mode="exact_conflict_free_window", excluded_original_records=excluded)
     for p in root.findall("programme"):
         if p.get("channel") in replacements:
             root.remove(p)
@@ -99,3 +147,4 @@ def main():
 
 if __name__=="__main__":
     main()
+
