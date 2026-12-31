@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import re
 import time
@@ -15,7 +16,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
-from refresh_verified_de_programmes import deduplicate, evaluate, programme, fetch
+from refresh_verified_de_programmes import deduplicate, evaluate, programme
 from refresh_rtlplus_themes import refresh as refresh_rtlplus, load_logo_urls
 from refresh_free_rtlplus import refresh as refresh_free_rtlplus
 
@@ -52,25 +53,54 @@ INSPECTOR = 'InspectorGadget.us@UK'
 ROKU_SITE_ID = 'Roku/all#5c39abf0f5066308b08d741a5e98671b'
 ROKU_URL = 'https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/Roku/all.xml'
 
+# The upstream i.mjh.nz grabber accepts full platform files up to 100 MB.
+# Scope the larger bound to the exact Roku resource; never relax other sources.
+ROKU_MAX_BYTES = 100_000_000
+
+
+def fetch_roku(url):
+    if url != ROKU_URL:
+        raise ValueError('unapproved Roku source URL')
+    request = Request(url, headers={'User-Agent': 'EPG-DE schedule validation/1.0', 'Accept': 'application/xml'})
+    with urlopen(request, timeout=60) as response:
+        if urlsplit(response.geturl()).hostname != urlsplit(url).hostname:
+            raise ValueError('unexpected source redirect')
+        data = response.read(ROKU_MAX_BYTES + 1)
+    if len(data) > ROKU_MAX_BYTES:
+        raise ValueError('Roku source response exceeds size limit')
+    return data
+
+
 def parse_roku_inspector(data):
-    # The source contains the already verified exact regional station;
-    # read its intact schedule rather than the grabber's future-only filter.
-    root = ET.fromstring(data)
+    # Process one top-level XMLTV node at a time; large unrelated Roku channels
+    # are not retained in memory. A truncated document must fail closed.
+    if len(data) > ROKU_MAX_BYTES:
+        raise ValueError('Roku source response exceeds size limit')
+    events = ET.iterparse(io.BytesIO(data), events=('start', 'end'))
+    _, root = next(events)
     if root.tag != 'tv':
         raise ValueError('not XMLTV')
     sid = ROKU_SITE_ID.split('#', 1)[1]
-    matches = [c for c in root.findall('channel') if c.get('id') == sid]
-    if len(matches) != 1 or 'Inspector Gadget' not in [
-            (n.text or '').strip() for n in matches[0].findall('display-name')]:
+    matches = []
+    records = []
+    depth = 1
+    for event, node in events:
+        if event == 'start':
+            depth += 1
+            continue
+        if depth == 2:
+            if node.tag == 'channel' and node.get('id') == sid:
+                matches.append([(n.text or '').strip() for n in node.findall('display-name')])
+            elif node.tag == 'programme' and node.get('channel') == sid:
+                node.set('channel', INSPECTOR)
+                records.append(node)
+            root.remove(node)
+        depth -= 1
+    if len(matches) != 1 or 'Inspector Gadget' not in matches[0]:
         raise ValueError('Roku exact Inspector Gadget identity mismatch')
-    records = [p for p in root.findall('programme') if p.get('channel') == sid]
     if not records:
         raise ValueError('empty exact Roku schedule')
-    for p in records:
-        p.set('channel', INSPECTOR)
     return deduplicate(records)
-
-
 
 
 def get(url, headers):
@@ -151,7 +181,7 @@ def best_plex_daily(cid, grids, now):
     return max(choices, key=lambda x:x[0])[1]
 
 
-def refresh(root, now, epg_root, download=get, xml_download=fetch):
+def refresh(root, now, epg_root, download=get, xml_download=fetch_roku):
     current = defaultdict(list)
     for p in root.findall('programme'):
         current[p.get('channel')].append(p)
@@ -272,4 +302,5 @@ def main():
 
 if __name__ == '__main__':
     main()
+
 

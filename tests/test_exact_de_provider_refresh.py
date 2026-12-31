@@ -1,4 +1,5 @@
 import gzip
+import io
 import json
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from refresh_exact_de_providers import (parse_teleboy, parse_plex, refresh, XITE, XITE_GRID,
-    best_plex_daily, PLEX_EXACT, INSPECTOR, ROKU_SITE_ID, parse_roku_inspector)
+    best_plex_daily, PLEX_EXACT, INSPECTOR, ROKU_SITE_ID, ROKU_URL, fetch_roku, parse_roku_inspector)
 from refresh_verified_de_programmes import evaluate, programme
 from release_policy import Channel, identity_groups
 from audit_logo_reachability import host_slot, wait_for_host, defer_host, _HOST_NEXT_REQUEST, _HOST_SLOTS_LOCK
@@ -114,6 +115,33 @@ class ExactProviderTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_roku_inspector(xml.replace('>Inspector Gadget<','>Other<').encode())
 
+    def test_roku_large_source_download_is_bounded_and_host_scoped(self):
+        class Response(io.BytesIO):
+            def geturl(self):
+                return ROKU_URL
+        # The previous generic 25 MB cap caused the live incident. Confirm a
+        # full larger file is accepted without changing the general fetch cap.
+        data = b'x' * 25_000_001
+        with patch('refresh_exact_de_providers.urlopen', return_value=Response(data)):
+            self.assertEqual(fetch_roku(ROKU_URL), data)
+        with patch('refresh_exact_de_providers.ROKU_MAX_BYTES', 5):
+            with patch('refresh_exact_de_providers.urlopen', return_value=Response(b'123456')):
+                with self.assertRaisesRegex(ValueError, 'size limit'):
+                    fetch_roku(ROKU_URL)
+        with patch('refresh_exact_de_providers.urlopen') as network:
+            with self.assertRaises(ValueError):
+                fetch_roku('https://example.com/other.xml')
+            network.assert_not_called()
+
+    def test_roku_streaming_parser_rejects_truncation_and_duplicate_identity(self):
+        sid = ROKU_SITE_ID.split('#')[1]
+        station = f'<channel id="{sid}"><display-name>Inspector Gadget</display-name></channel>'
+        p = f'<programme channel="{sid}" start="20261230110000 +0000" stop="20261230120000 +0000"><title>Current</title></programme>'
+        with self.assertRaises(ET.ParseError):
+            parse_roku_inspector(f'<tv>{station}{p}'.encode())
+        with self.assertRaisesRegex(ValueError, 'identity mismatch'):
+            parse_roku_inspector(f'<tv>{station}{station}{p}</tv>'.encode())
+
     def test_bundesliga_numbered_and_hd_sd_are_distinct(self):
         base='DE-MASTER.xml.gz'
         slots={(f's{i}',f'e{i}',f'title{i}') for i in range(5)}
@@ -144,4 +172,5 @@ class ExactProviderTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
 
