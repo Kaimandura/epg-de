@@ -1,7 +1,7 @@
 name: Update Switzerland master EPG
 on:
   push:
-    branches: [fix/de-core-independent, main]
+    branches: [fix/de-core-independent, repair/ch-scope-remaps-20261231, main]
     paths: ['scripts/**', 'config/**', '.github/workflows/update-ch-master.yml']
   workflow_dispatch:
   schedule:
@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Verify CH remap scope and strict source identity
+        run: python -m unittest discover -s tests -p test_ch_remap_scope.py
       - name: Fetch current upstream sources
         run: |
           set -euo pipefail
@@ -40,7 +42,7 @@ jobs:
       - name: Select native Switzerland and exact regional platform identities
         run: |
           python scripts/collect_channels.py --country CH --epg-root upstream/epg --feeds-csv upstream/database/data/feeds.csv --priority-file config/source-priority.txt --override-file config/channel-overrides.json --candidates build/ch/candidates.json --channels data/ch-channels.xml
-          python scripts/remap_candidates.py --candidates build/ch/candidates.json --remap-file config/channel-remaps.json --channels data/ch-channels.xml
+          python scripts/remap_candidates.py --scope CH --candidates build/ch/candidates.json --remap-file config/channel-remaps.json --channels data/ch-channels.xml
           python scripts/isolate_platform_candidates.py --candidates build/ch/candidates.json --config config/platform-isolation.json --channels data/ch-channels.xml
           python scripts/country_scope.py candidates --scope CH --candidates build/ch/candidates.json --channels data/ch-channels.xml --evidence build/ch/non-ch-candidates.json
       - name: Build genuine Swiss programmes

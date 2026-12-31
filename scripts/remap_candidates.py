@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from country_scope import is_swiss_id
+
 
 def load_remaps(path: Path) -> list[dict[str, str]]:
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -73,6 +75,7 @@ def main() -> int:
     parser.add_argument("--candidates", required=True, type=Path)
     parser.add_argument("--remap-file", required=True, type=Path)
     parser.add_argument("--channels", required=True, type=Path)
+    parser.add_argument("--scope", choices=["ALL", "CH"], default="ALL")
     args = parser.parse_args()
 
     payload = json.loads(args.candidates.read_text(encoding="utf-8"))
@@ -86,6 +89,8 @@ def main() -> int:
     for remap in remaps:
         source_id = remap["from_xmltv_id"]
         target_id = remap["to_xmltv_id"]
+        if args.scope == "CH" and not (is_swiss_id(source_id) or is_swiss_id(target_id)):
+            continue
         source_candidates = channels.get(source_id, [])
         if not isinstance(source_candidates, list):
             raise ValueError(f"candidate group {source_id!r} must be a list")
