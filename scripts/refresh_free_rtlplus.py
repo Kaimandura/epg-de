@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import copy
+from concurrent.futures import ThreadPoolExecutor
 import http.client
 import zlib
 import io
@@ -37,6 +38,64 @@ OPEN_EPG_IDENTITIES = {
     "RTLHausGarten.de": ("RTLHausundGarten.de", "RTL Haus und Garten.de"),
     "AlleswaszaehltClassics.de": ("AlleswaszaehltClassics.de", "Alles was zählt Classics.de"),
 }
+WAIPU_CATALOG = "https://web-proxy.waipu.tv/station-config"
+WAIPU_GRID = "https://epg-cache.waipu.tv/api/grid"
+WAIPU_IDENTITIES = {
+    "RTLComedy.de": ("rtlcomedy", "RTL Comedy"),
+    "RTLShine.de": ("rtlshine", "RTL Shine"),
+    "RTLHausGarten.de": ("rtlhausgarten", "RTL Haus & Garten"),
+    "AlleswaszaehltClassics.de": ("alleswaszaehlt", "Alles was zählt Classics"),
+}
+
+def waipu_json(url):
+    request = Request(url, headers={"User-Agent": "EPG-DE validation/1.0", "Accept": "application/json"})
+    with urlopen(request, timeout=25) as response:
+        if response.geturl() != url:
+            raise ValueError("unexpected Waipu redirect")
+        raw = response.read(4_000_001)
+    if len(raw) > 4_000_000:
+        raise ValueError("Waipu response too large")
+    return json.loads(raw)
+
+
+def waipu_candidates(cid, now, catalog, download=waipu_json):
+    sid, name = WAIPU_IDENTITIES[cid]
+    matches = [s for s in catalog["stations"] if isinstance(s, dict) and s.get("id") == sid]
+    if len(matches) != 1 or matches[0].get("displayName") != name:
+        raise ValueError("Waipu station identity mismatch")
+    utc = now.astimezone(timezone.utc)
+    first = utc.replace(hour=utc.hour//4*4, minute=0, second=0, microsecond=0)
+    urls = [f"{WAIPU_GRID}/{sid}/{(first+timedelta(hours=4*i)):%Y-%m-%dT%H:%M:%SZ}" for i in range(8)]
+    by_id = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for response in pool.map(download, urls):
+            if not isinstance(response, list) or not response:
+                raise ValueError("Waipu empty or invalid grid slot")
+            for row in response:
+                if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                    or not row["id"] or row.get("stationId", sid) != sid
+                    or any(not isinstance(row.get(k), str) for k in ("startTime", "stopTime", "title"))):
+                    raise ValueError("Waipu programme identity mismatch")
+                times = [datetime.fromisoformat(row[k].replace("Z", "+00:00")) for k in ("startTime", "stopTime")]
+                if any(t.tzinfo is None or t.microsecond for t in times):
+                    raise ValueError("Waipu programme timestamp invalid")
+                title = row["title"].strip()
+                if not title:
+                    raise ValueError("Waipu missing title")
+                sig = (*[t.astimezone(timezone.utc).strftime("%Y%m%d%H%M%S +0000") for t in times],title)
+                if row["id"] in by_id and by_id[row["id"]] != sig:
+                    raise ValueError("Waipu contradictory programme ID")
+                by_id[row["id"]] = sig
+    channel = ET.Element("channel", id=sid)
+    ET.SubElement(channel,"display-name").text = name
+    records = []
+    for start, stop, title in by_id.values():
+        p = ET.Element("programme", channel=sid, start=start, stop=stop)
+        ET.SubElement(p, "title").text = title
+        records.append(p)
+    return {sid:[channel]}, {sid:records}
+
+
 SOURCE_ERRORS = (OSError, EOFError, ValueError, ET.ParseError, StopIteration,
                  http.client.HTTPException, zlib.error, KeyError, TypeError, OverflowError)
 TIMESTAMP = re.compile(r"\d{14} [+-]\d{4}")
@@ -147,7 +206,7 @@ def remove_target(root, cid):
 
 
 def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_public_master,
-            *, fallback_fetch=None):
+            *, fallback_fetch=None, waipu_fetch=None):
     if root.tag != "tv" or now.tzinfo is None:
         raise ValueError("expected XMLTV and timezone-aware clock")
     report = []
@@ -172,6 +231,14 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
     # from different upstreams, or fall back on a failed logo/identity conflict.
     if fallback_fetch is None and fetch is download:
         fallback_fetch = configured_fallback()
+    if waipu_fetch is None and fetch is download:
+        # Fetch the public station catalogue once; exact station grids only.
+        catalog = None
+        def waipu_fetch(cid):
+            nonlocal catalog
+            if catalog is None:
+                catalog = waipu_json(WAIPU_CATALOG)
+            return waipu_candidates(cid, now, catalog)
     primary, primary_error = None, None
     fallback, fallback_error, fallback_attempted = None, None, False
     try:
@@ -185,24 +252,34 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
                 raise primary_error
             records, assessment = verified(cid, *primary, now)
         except SOURCE_ERRORS as exc:
-            if fallback_fetch is None:
-                report.append(defer(cid, exc, "deferred_source" if primary_error is not None else "deferred_candidate"))
-                continue
-            try:
-                if not fallback_attempted:
-                    fallback_attempted = True
-                    try:
-                        fallback = fallback_fetch()
-                    except SOURCE_ERRORS as err:
-                        fallback_error = err
-                if fallback_error is not None:
-                    raise fallback_error
-                identity = OPEN_EPG_IDENTITIES[cid]
-                records, assessment = verified(cid, *fallback, now, identity=identity)
-                source, source_id = OPEN_EPG_SOURCE, identity[0]
-            except SOURCE_ERRORS as err:
-                reason = f"FreeEPG: {exc}; Open-EPG cache: {err}"
-                report.append(defer(cid, reason, "deferred_source" if primary_error is not None else "deferred_candidate"))
+            failures = [f"FreeEPG: {exc}"]
+            recovered = False
+            if waipu_fetch is not None:
+                try:
+                    identity = WAIPU_IDENTITIES[cid]
+                    records, assessment = verified(cid, *waipu_fetch(cid), now, identity=identity)
+                    source, source_id = WAIPU_GRID, identity[0]
+                    recovered = True
+                except SOURCE_ERRORS as err:
+                    failures.append(f"Waipu: {err}")
+            if not recovered and fallback_fetch is not None:
+                try:
+                    if not fallback_attempted:
+                        fallback_attempted = True
+                        try:
+                            fallback = fallback_fetch()
+                        except SOURCE_ERRORS as err:
+                            fallback_error = err
+                    if fallback_error is not None:
+                        raise fallback_error
+                    identity = OPEN_EPG_IDENTITIES[cid]
+                    records, assessment = verified(cid, *fallback, now, identity=identity)
+                    source, source_id = OPEN_EPG_SOURCE, identity[0]
+                    recovered = True
+                except SOURCE_ERRORS as err:
+                    failures.append(f"Open-EPG cache: {err}")
+            if not recovered:
+                report.append(defer(cid, "; ".join(failures), "deferred_source" if primary_error is not None else "deferred_candidate"))
                 continue
         try:
             check_logo(LOGO + icon)
@@ -242,4 +319,5 @@ if __name__ == "__main__":
         report = refresh(root, datetime.now(timezone.utc))
     print(json.dumps(report, ensure_ascii=False, indent=2))
     raise SystemExit(0 if all(r["status"] == "verified" for r in report) else 1)
+
 

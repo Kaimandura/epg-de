@@ -1,4 +1,5 @@
 import gzip
+import io
 import json
 import tempfile
 import unittest
@@ -7,7 +8,8 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from refresh_exact_de_providers import parse_teleboy, parse_plex, refresh, XITE, XITE_GRID, best_plex_daily, PLEX_EXACT
+from refresh_exact_de_providers import (parse_teleboy, parse_plex, refresh, XITE, XITE_GRID,
+    best_plex_daily, PLEX_EXACT, INSPECTOR, ROKU_SITE_ID, ROKU_URL, fetch_roku, parse_roku_inspector)
 from refresh_verified_de_programmes import evaluate, programme
 from release_policy import Channel, identity_groups
 from audit_logo_reachability import host_slot, wait_for_host, defer_host, _HOST_NEXT_REQUEST, _HOST_SLOTS_LOCK
@@ -67,6 +69,79 @@ class ExactProviderTest(unittest.TestCase):
         self.assertEqual(report[0]['status'],'kept_existing_for_final_gate')
         self.assertEqual(len(root.findall('programme')),0)
 
+    def test_french_grid_requires_french_upstream_mapping(self):
+        cid = 'FIFAPlus.uk@French'
+        grid = PLEX_EXACT[cid]
+        now = datetime(2026, 12, 30, 11, 44, tzinfo=timezone.utc)
+        root = ET.fromstring(f'<tv><channel id="{cid}"/></tv>')
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/'sites/plex.tv'
+            p.mkdir(parents=True)
+            (p/'plex.tv_fr.channels.xml').write_text(
+                f'<channels><channel xmltv_id="{cid}" site_id="{grid}" lang="en"/></channels>')
+            report = refresh(root, now, Path(d), lambda *_: self.fail('wrong regional grid'))
+            self.assertEqual(report[0]['status'], 'kept_existing_for_final_gate')
+            (p/'plex.tv_fr.channels.xml').write_text(
+                f'<channels><channel xmltv_id="{cid}" site_id="{grid}" lang="fr"/></channels>')
+            start = int((now-timedelta(hours=1)).timestamp())
+            payload = {'MediaContainer': {'Metadata': [{'title': 'Match français', 'Media': [
+                {'beginsAt': start, 'endsAt': start+16*3600}]}]}}
+            report = refresh(root, now, Path(d), lambda url, _: (
+                self.assertIn(grid, url) or payload))
+        self.assertEqual(report[0]['status'], 'replaced_by_verified_source')
+        self.assertEqual(root.find('programme').findtext('title'), 'Match français')
+
+    def test_roku_refresh_keeps_current_record_and_original_times(self):
+        now = datetime(2026,12,30,11,44,tzinfo=timezone.utc)
+        sid = ROKU_SITE_ID.split('#')[1]
+        xml = f"""<tv><channel id="{sid}"><display-name>Inspector Gadget</display-name></channel>
+        <programme channel="{sid}" start="20261230110000 +0000" stop="20261230120000 +0000"><title>Current</title></programme>
+        <programme channel="{sid}" start="20261230120000 +0000" stop="20261231080000 +0000"><title>Next</title></programme>
+        <programme channel="other" start="20261230110000 +0000" stop="20261231080000 +0000"><title>Wrong</title></programme></tv>"""
+        root = ET.fromstring(f'<tv><channel id="{INSPECTOR}"/><channel id="other"/></tv>')
+        old = programme(INSPECTOR, '2026-12-30T12:00:00+00:00', '2026-12-31T08:00:00+00:00','Next')
+        root.append(old)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/'sites/i.mjh.nz'
+            p.mkdir(parents=True)
+            (p/'i.mjh.nz_roku.channels.xml').write_text(
+                f'<channels><channel xmltv_id="{INSPECTOR}" site_id="{ROKU_SITE_ID}" lang="en"/></channels>')
+            report = refresh(root, now, Path(d), xml_download=lambda _: xml.encode())
+        self.assertEqual(report[0]['status'], 'replaced_by_verified_source')
+        self.assertEqual([(p.get('channel'), p.get('start'), p.findtext('title'))
+                          for p in root.findall('programme')],
+                         [(INSPECTOR,'20261230110000 +0000','Current'),
+                          (INSPECTOR,'20261230120000 +0000','Next')])
+        with self.assertRaises(ValueError):
+            parse_roku_inspector(xml.replace('>Inspector Gadget<','>Other<').encode())
+
+    def test_roku_large_source_download_is_bounded_and_host_scoped(self):
+        class Response(io.BytesIO):
+            def geturl(self):
+                return ROKU_URL
+        # The previous generic 25 MB cap caused the live incident. Confirm a
+        # full larger file is accepted without changing the general fetch cap.
+        data = b'x' * 25_000_001
+        with patch('refresh_exact_de_providers.urlopen', return_value=Response(data)):
+            self.assertEqual(fetch_roku(ROKU_URL), data)
+        with patch('refresh_exact_de_providers.ROKU_MAX_BYTES', 5):
+            with patch('refresh_exact_de_providers.urlopen', return_value=Response(b'123456')):
+                with self.assertRaisesRegex(ValueError, 'size limit'):
+                    fetch_roku(ROKU_URL)
+        with patch('refresh_exact_de_providers.urlopen') as network:
+            with self.assertRaises(ValueError):
+                fetch_roku('https://example.com/other.xml')
+            network.assert_not_called()
+
+    def test_roku_streaming_parser_rejects_truncation_and_duplicate_identity(self):
+        sid = ROKU_SITE_ID.split('#')[1]
+        station = f'<channel id="{sid}"><display-name>Inspector Gadget</display-name></channel>'
+        p = f'<programme channel="{sid}" start="20261230110000 +0000" stop="20261230120000 +0000"><title>Current</title></programme>'
+        with self.assertRaises(ET.ParseError):
+            parse_roku_inspector(f'<tv>{station}{p}'.encode())
+        with self.assertRaisesRegex(ValueError, 'identity mismatch'):
+            parse_roku_inspector(f'<tv>{station}{station}{p}</tv>'.encode())
+
     def test_bundesliga_numbered_and_hd_sd_are_distinct(self):
         base='DE-MASTER.xml.gz'
         slots={(f's{i}',f'e{i}',f'title{i}') for i in range(5)}
@@ -97,3 +172,5 @@ class ExactProviderTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
