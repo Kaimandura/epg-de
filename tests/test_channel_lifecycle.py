@@ -101,4 +101,37 @@ class LifecycleTests(unittest.TestCase):
         output=self.root/'raw.xml'; sanitize(self.source,output)
         self.assertEqual(self.ids(output),self.ids(self.source))
 
+    def test_deluxe_rap_native_and_regional_receiver_ids_remain_distinct(self):
+        # The satellite withdrawal did not end the IPTV service. Exact-head
+        # run 52772238864 partly collapsed the three regional identities,
+        # then its output audit rejected the inconsistent owner grouping.
+        from test_master_projection import guide, read, MASTER, SAMSUNG, MAGENTA
+        from release_policy import MAGENTA_REQUIRED, RELEASE_SCOPES
+        from reconcile_release import reconcile
+        paths = {name: self.root / name for name in RELEASE_SCOPES["DE_CORE"]}
+        guide(paths[MAGENTA], [(cid, cid, [(0, "Sport")]) for cid in MAGENTA_REQUIRED])
+        native = "DeluxeRap.de@SD"
+        provider = ["SamsungTVPlus.at.ATBD3800001SY",
+                    "SamsungTVPlus.de.DEBD3800001QD",
+                    "SamsungTVPlus.ch.CHBD38000019N"]
+        name = "Deluxe Rap"
+        schedule = list(enumerate(["All 4 Rap", "Total Rap", "Rap Night", "Get Up", "All 4 Rap"]))
+        guide(paths[MASTER], [(native, name + " HD", schedule),
+                                   ("Silverline.de", "Silverline", [(0, "Movie")])])
+        guide(paths[SAMSUNG], [(cid, name, schedule[1:4]) for cid in provider])
+        out = self.root / "rap-out"
+        result = reconcile(paths, out, "DE_CORE")
+        self.assertEqual(result["status"], "passed")
+        master, samsung = read(out/"de.xml.gz"), read(out/"samsung.xml.gz")
+        master_ids = {c.get("id") for c in master.findall("channel")}
+        self.assertTrue({native, *provider[:2]} <= master_ids)
+        self.assertNotIn(provider[2], master_ids)  # Swiss scope remains separate.
+        self.assertEqual({c.get("id") for c in samsung.findall("channel")}, set(provider))
+        self.assertEqual([p.findtext("title") for p in master.findall("programme")
+                          if p.get("channel") == native], [t for _, t in schedule])
+        for cid in provider:
+            self.assertEqual([p.findtext("title") for p in samsung.findall("programme")
+                              if p.get("channel") == cid], [t for _, t in schedule[1:4]])
+        self.assertEqual(result["audit"]["identity_violations"], [])
+
 if __name__=='__main__': unittest.main()
