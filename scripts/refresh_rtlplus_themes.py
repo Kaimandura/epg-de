@@ -35,6 +35,98 @@ THEMES = {
 }
 
 
+WAIPU_CATALOG = "https://web-proxy.waipu.tv/station-config"
+WAIPU_GRID = "https://epg-cache.waipu.tv/api/grid/"
+WAIPU_IDENTITIES = {
+    "RTLComedy.de": ("rtlcomedy", "RTL Comedy"),
+    "RTLShine.de": ("rtlshine", "RTL Shine"),
+    "RTLHausGarten.de": ("rtlhausgarten", "RTL Haus & Garten"),
+    "AlleswaszaehltClassics.de": ("alleswaszaehlt", "Alles was zählt Classics"),
+    "ShoppingQueen.de@SD": ("shoppingqueen", "Shopping Queen"),
+    "BauersuchtFrau.de@SD": ("bauersuchtfrau", "Bauer sucht Frau"),
+    "hundkatzemaus.de@SD": ("hundkatzemaus", "Hundkatzemaus"),
+}
+WAIPU_ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, ET.ParseError, OverflowError)
+
+def fetch_waipu_json(url):
+    request = Request(url, headers={"User-Agent": "EPG-DE schedule validation/1.0", "Accept": "application/json"})
+    with urlopen(request, timeout=20) as response:
+        if response.geturl() != url:
+            raise ValueError("unexpected waipu source redirect")
+        raw = response.read(4_000_001)
+    if len(raw) > 4_000_000:
+        raise ValueError("waipu response too large")
+    return json.loads(raw)
+
+class WaipuGuide:
+    """Public unauthenticated catalogue and grid; no stream or account access."""
+    def __init__(self, fetch=fetch_waipu_json):
+        self.fetch = fetch
+        self.catalog = None
+        self.catalog_error = None
+
+    def records(self, cid, now):
+        sid, name = WAIPU_IDENTITIES[cid]
+        if self.catalog is None and self.catalog_error is None:
+            try:
+                self.catalog = self.fetch(WAIPU_CATALOG)["stations"]
+                if not isinstance(self.catalog, list):
+                    raise ValueError("invalid waipu station catalogue")
+            except WAIPU_ERRORS as exc:
+                self.catalog_error = exc
+        if self.catalog_error is not None:
+            raise self.catalog_error
+        matching = [row for row in self.catalog if row.get("id") == sid]
+        if len(matching) != 1 or matching[0].get("displayName") != name:
+            raise ValueError("waipu exact station identity mismatch")
+        now = now.astimezone(timezone.utc)
+        first = now.replace(hour=now.hour // 4 * 4, minute=0, second=0, microsecond=0)
+        slots = [first + timedelta(hours=4*i) for i in range(8)]
+        def read(slot):
+            url = WAIPU_GRID + sid + "/" + slot.strftime("%Y-%m-%dT%H:%M:%SZ")
+            return self.fetch(url)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            batches = list(pool.map(read, slots))
+        seen = {}
+        for slot, batch in zip(slots, batches):
+            if not isinstance(batch, list) or not batch:
+                raise ValueError("empty or invalid waipu grid slot")
+            for row in batch:
+                programme_id = row["id"]
+                title = row["title"]
+                if not isinstance(programme_id, str) or not programme_id or not isinstance(title, str) or not title.strip():
+                    raise ValueError("invalid waipu programme identity or title")
+                def parse(key):
+                    value = row[key]
+                    if not isinstance(value, str) or not value.endswith("Z"):
+                        raise ValueError("waipu timestamp lacks explicit UTC")
+                    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                    if dt.microsecond:
+                        raise ValueError("non-exact XMLTV timestamp")
+                    return dt
+                start, stop = parse("startTime"), parse("stopTime")
+                # The public cache repeats a programme ending exactly at
+                # the lower slot boundary (verified on RTL Comedy).
+                if not (stop > start and start < slot + timedelta(hours=4) and stop >= slot):
+                    raise ValueError("waipu programme outside requested grid slot")
+                signature = (start, stop, title)
+                if programme_id in seen and seen[programme_id] != signature:
+                    raise ValueError("conflicting waipu programme ID")
+                seen[programme_id] = signature
+        rows = sorted(seen.values())
+        records = []
+        for start, stop, title in rows:
+            p = ET.Element("programme", channel=cid, start=start.strftime("%Y%m%d%H%M%S +0000"),
+                           stop=stop.strftime("%Y%m%d%H%M%S +0000"))
+            ET.SubElement(p, "title", lang="de").text = title
+            records.append(p)
+        records, assessment = verified_schedule(cid, [records], now)
+        # verified_schedule collapses identical intervals within a batch. Reject
+        # different source IDs for the same interval rather than hiding them.
+        if len(records) != len(seen) or assessment.invalid_count or assessment.duplicate_count:
+            raise ValueError("duplicate or invalid waipu programme interval")
+        return records, assessment
+
 def fetch_json(url):
     request = Request(url, headers={'User-Agent': 'EPG-DE schedule validation/1.0', 'Accept': 'application/json'})
     with urlopen(request, timeout=25) as response:
@@ -185,14 +277,28 @@ def replace_or_add(root, cid, name, records, icon_url):
 
 
 def refresh(root, now, epg_root, logo_urls, download=fetch_json,
-            verify_logo=logo_ok, public_snapshot=read_public_master):
+            verify_logo=logo_ok, public_snapshot=read_public_master, *, waipu=None):
     if root.tag != 'tv' or now.tzinfo is None:
         raise ValueError('expected XMLTV and timezone-aware clock')
     now = now.astimezone(timezone.utc)
     day = now.date()
     report = []
     previous = None
+    if waipu is None and download is fetch_json:
+        waipu = WaipuGuide()
     for cid, (name, *_rest) in THEMES.items():
+        waipu_error = None
+        if waipu is not None:
+            try:
+                records, assessment = waipu.records(cid, now)
+                verify_logo(logo_urls[cid])
+                replace_or_add(root, cid, name, records, logo_urls[cid])
+                report.append({'channel': cid, 'source': WAIPU_GRID, 'site_id': WAIPU_IDENTITIES[cid][0],
+                               'programmes': len(records), 'contiguous_until': assessment.contiguous_until.isoformat(),
+                               'gaps': 0, 'overlaps': 0, 'status': 'verified'})
+                continue
+            except WAIPU_ERRORS as exc:
+                waipu_error = str(exc)
         try:
             verify_catalogue(epg_root, cid)
             days = [day + timedelta(days=i) for i in range(3)]
@@ -228,7 +334,7 @@ def refresh(root, now, epg_root, logo_urls, download=fetch_json,
                     if (n.tag == 'channel' and n.get('id') == cid) or (n.tag == 'programme' and n.get('channel') == cid):
                         root.remove(n)
                 status = 'deferred_new_candidate'
-            report.append({'channel': cid, 'status': status, 'reason': str(exc)})
+            report.append({'channel': cid, 'status': status, 'reason': str(exc), 'waipu_failure': waipu_error})
     return report
 
 

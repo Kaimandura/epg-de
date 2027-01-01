@@ -19,7 +19,7 @@ from audit_epg_quality import parse_xmltv_time
 from audit_logo_reachability import check_url
 from audit_public_logo_decode import decode_image
 from epg_schedule_quality import assess_schedule
-from refresh_rtlplus_themes import read_public_master
+from refresh_rtlplus_themes import (read_public_master, WaipuGuide, WAIPU_GRID, WAIPU_IDENTITIES, WAIPU_ERRORS, replace_or_add)
 
 SOURCE = "https://free-epg.de/api/epg/de.xml.gz"
 LOGO = "https://www.waipu.tv/app/uploads/2025/12/"
@@ -147,7 +147,7 @@ def remove_target(root, cid):
 
 
 def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_public_master,
-            *, fallback_fetch=None):
+            *, fallback_fetch=None, waipu=None):
     if root.tag != "tv" or now.tzinfo is None:
         raise ValueError("expected XMLTV and timezone-aware clock")
     report = []
@@ -172,21 +172,39 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
     # from different upstreams, or fall back on a failed logo/identity conflict.
     if fallback_fetch is None and fetch is download:
         fallback_fetch = configured_fallback()
-    primary, primary_error = None, None
+    if waipu is None and fetch is download:
+        waipu = WaipuGuide()
+    primary, primary_error, primary_attempted = None, None, False
     fallback, fallback_error, fallback_attempted = None, None, False
-    try:
-        primary = fetch()
-    except SOURCE_ERRORS as exc:
-        primary_error = exc
     for cid, (sid, _, name, icon) in THEMES.items():
+        if waipu is not None:
+            try:
+                records, assessment = waipu.records(cid, now)
+                check_logo(LOGO + icon)
+                replace_or_add(root, cid, name, records, LOGO + icon)
+                report.append({"channel": cid, "status": "verified", "source": WAIPU_GRID,
+                               "source_id": WAIPU_IDENTITIES[cid][0], "programmes": len(records),
+                               "contiguous_until": assessment.contiguous_until.isoformat(),
+                               "gaps": 0, "overlaps": 0})
+                continue
+            except WAIPU_ERRORS as exc:
+                waipu_reason = str(exc)
+        else:
+            waipu_reason = None
         source, source_id = SOURCE, sid
+        if not primary_attempted:
+            primary_attempted = True
+            try:
+                primary = fetch()
+            except SOURCE_ERRORS as exc:
+                primary_error = exc
         try:
             if primary_error is not None:
                 raise primary_error
             records, assessment = verified(cid, *primary, now)
         except SOURCE_ERRORS as exc:
             if fallback_fetch is None:
-                report.append(defer(cid, exc, "deferred_source" if primary_error is not None else "deferred_candidate"))
+                report.append(defer(cid, f"waipu: {waipu_reason}; FreeEPG: {exc}" if waipu_reason else exc, "deferred_source" if primary_error is not None else "deferred_candidate"))
                 continue
             try:
                 if not fallback_attempted:
@@ -201,7 +219,7 @@ def refresh(root, now, fetch=download, check_logo=logo_ok, public_snapshot=read_
                 records, assessment = verified(cid, *fallback, now, identity=identity)
                 source, source_id = OPEN_EPG_SOURCE, identity[0]
             except SOURCE_ERRORS as err:
-                reason = f"FreeEPG: {exc}; Open-EPG cache: {err}"
+                reason = f"waipu: {waipu_reason}; FreeEPG: {exc}; Open-EPG cache: {err}"
                 report.append(defer(cid, reason, "deferred_source" if primary_error is not None else "deferred_candidate"))
                 continue
         try:
