@@ -32,7 +32,22 @@ FILES = {
 RELEASE_SCOPES = {**FILES, "DE_CORE": {
     name: stem for name, stem in FILES["DE"].items()
     if name not in {"DE-PLUTO.xml.gz", "DE-AMAZON.xml.gz"}
-}}
+}, "DE_MASTER_CORE": {name: stem for name, stem in FILES["DE"].items() if name in {"DE-MASTER.xml.gz", "DE-SAMSUNG.xml.gz"}}}
+
+# Every public address has one independently authenticated producer scope.
+PRODUCT_SCOPES = {
+    "DE_MASTER": {"DE-MASTER.xml.gz": "de.xml.gz"},
+    "DE_SAMSUNG": {"DE-SAMSUNG.xml.gz": "samsung.xml.gz"},
+    "DE_PLUTO": {"DE-PLUTO.xml.gz": "pluto.xml.gz"},
+    "DE_AMAZON": {"DE-AMAZON.xml.gz": "amazon.xml.gz"},
+    "MAGENTA": {"DE-MAGENTA.xml.gz": "magenta.xml.gz"},
+    "USA_MASTER": {"USA-MASTER.xml.gz": "usa.xml.gz"},
+    "USA_FAST": {"USA-FAST.xml.gz": "usa-fast.xml.gz"},
+    "USA_LOCAL": {"USA-LOCAL.xml.gz": "usa-local.xml.gz"},
+    "USA_SPORTS": {"USA-SPORTS.xml.gz": "usa-sports.xml.gz"},
+    "CH": {"CH-MASTER.xml.gz": "ch.xml.gz"},
+}
+RELEASE_SCOPES.update(PRODUCT_SCOPES)
 
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 
@@ -102,7 +117,7 @@ MASTER_PROJECTIONS = (
 )
 
 
-def master_projection(group, aliases):
+def master_projection(group, aliases, single_master_input=False):
     """Return one exact, explicitly approved projection or None.
 
     Any additional inferred member is a conflict, not permission to fold it
@@ -157,7 +172,7 @@ def verify_projection_source_schedules(group):
 
 def validate_file_set(names, region, extra=()):
     allowed = set(RELEASE_SCOPES[region]) | set(extra)
-    required = allowed - OPTIONAL_FILES
+    required = allowed if region in PRODUCT_SCOPES else allowed - OPTIONAL_FILES
     if not required <= set(names) <= allowed:
         raise ValueError(f'{region}: missing or unexpected release files: {sorted(set(names) ^ required)}')
 MAGENTA_REQUIRED = ["MagentaSport.de@SD", "MagentaTV.de@MSSport",
@@ -416,7 +431,7 @@ def audit(paths, aliases=None, require_active=True):
             }
             if (not set(placements) <= expected
                     or len(placements) != len(set(placements))
-                    or ("DE-MASTER.xml.gz", projection["master_id"]) not in placements):
+                    or ("DE-MASTER.xml.gz" in paths and ("DE-MASTER.xml.gz", projection["master_id"]) not in placements)):
                 violations.append({"reason": "invalid master projection",
                                    "occurrences": [{"file": c.file, "id": c.id,
                                                     "programmes": c.count} for c in group]})
@@ -437,5 +452,6 @@ def audit(paths, aliases=None, require_active=True):
     return {"status": "failed" if errors or violations else "passed", "errors": errors,
             "identity_violations": violations, "identity_evidence": evidence, "outputs": summaries,
             "aliases": list(aliases)}
+
 
 

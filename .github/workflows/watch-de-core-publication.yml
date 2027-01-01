@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   watch:
-    if: github.ref == 'refs/heads/main'
+    if: false # superseded by nine independent producer/deployment schedules
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,3 +33,4 @@ jobs:
           path: build/publication-watchdog.json
           if-no-files-found: error
           retention-days: 30
+

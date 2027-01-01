@@ -1,0 +1,242 @@
+name: Update product DE_MASTER
+on:
+  push:
+    branches: [main, feature/independent-epg-addresses-v2]
+    paths: ['scripts/**', 'config/**', 'tests/**', 'docs/**', 'ops/**', '.github/workflows/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '35 */8 * * *'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: epg-product-de-master-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  product:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/independent-epg-addresses-v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select build profile
+        id: profile
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          REQUESTED_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          mode="fast"
+          if [[ "$EVENT_NAME" == "schedule" && "$EVENT_SCHEDULE" == "47 3 * * 0" ]]; then
+            mode="deep"
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$REQUESTED_MODE" == "deep" ]]; then
+            mode="deep"
+          fi
+
+          if [[ "$mode" == "deep" ]]; then
+            rounds=6
+            workers=4
+            batch_size=30
+            grab_timeout=420
+            overall_timeout=12600
+          else
+            rounds=3
+            workers=3
+            batch_size=40
+            grab_timeout=180
+            overall_timeout=5400
+          fi
+
+          {
+            echo "mode=$mode"
+            echo "rounds=$rounds"
+            echo "workers=$workers"
+            echo "batch_size=$batch_size"
+            echo "grab_timeout=$grab_timeout"
+            echo "overall_timeout=$overall_timeout"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Build profile: $mode"
+          echo "rounds=$rounds workers=$workers batch_size=$batch_size grab_timeout=${grab_timeout}s overall_timeout=${overall_timeout}s"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Test reviewed master identity and scope rules
+        run: python -m unittest discover -s tests -p test_master_projection.py -v
+
+      - name: Test Swiss country partition and independent Pages preservation
+        run: python -m unittest discover -s tests -p test_country_scope.py -v
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Fetch current iptv-org sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf upstream build
+          mkdir -p upstream build/publish data epg reports
+          git clone --depth 1 https://github.com/iptv-org/epg.git upstream/epg
+          git clone --depth 1 https://github.com/iptv-org/database.git upstream/database
+          curl --retry 3 --connect-timeout 15 --max-time 60 -fsSL \
+            https://iptv-org.github.io/iptv/countries/de.m3u \
+            -o upstream/de.m3u || true
+
+      - name: Retain original Blue TV off-air schedules
+        run: python scripts/retain_blue_offair.py --epg-root upstream/epg
+
+      - name: Install epg grabber
+        working-directory: upstream/epg
+        run: npm ci
+
+      - name: Collect German and Germany-available channels
+        run: |
+          python scripts/collect_channels.py \
+            --epg-root upstream/epg \
+            --feeds-csv upstream/database/data/feeds.csv \
+            --playlist upstream/de.m3u \
+            --priority-file config/source-priority.txt \
+            --override-file config/channel-overrides.json \
+            --unmapped-report build/unmapped-de-channels.csv \
+            --candidates build/candidates.json \
+            --channels data/de-channels.xml
+
+      - name: Apply authoritative channel ID remaps
+        run: |
+          python scripts/remap_candidates.py \
+            --candidates build/candidates.json \
+            --remap-file config/channel-remaps.json \
+            --channels data/de-channels.xml
+
+      - name: Check Sky Sport channel identity regression
+        run: python -m unittest discover -s tests -p 'test_sky_channel_identity.py' -v
+
+      - name: Isolate FAST platform channel identities
+        run: |
+          python scripts/isolate_platform_candidates.py \
+            --candidates build/candidates.json \
+            --config config/platform-isolation.json \
+            --channels data/de-channels.xml
+
+      - name: Split exact Pluto source candidates before core build
+        run: |
+          python scripts/partition_pluto_candidates.py --candidates build/candidates.json --channels data/de-channels.xml --baseline-master epg/de.xml.gz --evidence build/pluto-independent
+      - name: Preserve independent Pluto source inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: pluto-independent-candidates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/pluto-independent/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Separate Swiss native candidates while retaining independent Samsung providers
+        run: python scripts/country_scope.py candidates --scope DE --candidates build/candidates.json --channels data/de-channels.xml --evidence build/ch-independent/candidates.json
+      - name: Preserve Swiss candidate source inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: ch-independent-candidates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/ch-independent/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Build staged guide with bounded parallel fallback
+        run: |
+          python scripts/build_epg.py \
+            --epg-root upstream/epg \
+            --candidates build/candidates.json \
+            --output build/publish/de.xml \
+            --coverage build/publish/coverage.csv \
+            --days 7 \
+            --rounds "${{ steps.profile.outputs.rounds }}" \
+            --min-programmes 4 \
+            --workers "${{ steps.profile.outputs.workers }}" \
+            --batch-size "${{ steps.profile.outputs.batch_size }}" \
+            --grab-timeout-seconds "${{ steps.profile.outputs.grab_timeout }}" \
+            --overall-timeout-seconds "${{ steps.profile.outputs.overall_timeout }}"
+
+      - name: Refresh exact Clubbing France and The Asylum US schedules
+        run: python scripts/refresh_verified_de_programmes.py --master build/publish/de.xml --report build/priority/verified-refresh.json
+
+      - name: Requery exact Teleboy and German Plex schedules before cleanup
+        run: python scripts/refresh_exact_de_providers.py --master build/publish/de.xml --epg-root upstream/epg --report build/priority/exact-provider-refresh.json
+
+      - name: Refresh verified Samsung schedules directly before export
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/samsung-current
+          ready=true
+          for region in de at ch; do
+            if ! curl -fsSL --retry 2 --connect-timeout 15 --max-time 180 "https://raw.githubusercontent.com/matthuisman/i.mjh.nz/master/SamsungTVPlus/$region.xml" -o "build/samsung-current/$region.xml"; then ready=false; fi
+          done
+          if [[ "$ready" == true ]]; then
+            if ! python scripts/refresh_samsung_programmes.py --master build/publish/de.xml --candidates build/candidates.json --source-dir build/samsung-current --report build/priority/samsung-refresh.json; then echo "Exact refresh failed; Master candidate must still pass all own gates."; fi
+          fi
+
+      - name: Normalize, finalize and enrich Master only
+        run: |
+          python scripts/export_platform_epgs.py --master build/publish/de.xml --candidates build/candidates.json --config config/platforms.json --output-dir build/publish/platforms --report build/publish/platform-coverage.csv --normalize-only
+          PYTHONPATH=scripts python - <<'PYCODE'
+          from pathlib import Path
+          from prepare_independent_product import fetch_baseline
+          fetch_baseline("https://kaimandura.github.io/epg-de/", "DE-MASTER.xml.gz",
+                         "de.xml.gz", Path("build/public-baseline"))
+          PYCODE
+          python scripts/finalize_master_epg.py --input build/publish/de.xml --output build/publish/de.xml --config config/master-cleanup.json --report build/publish/master-cleanup.csv --baseline build/public-baseline/de.xml.gz --preserve-existing-platform-ids
+          python scripts/enrich_epg_logos.py --channels-csv upstream/database/data/channels.csv --logos-csv upstream/database/data/logos.csv --report build/publish/logo-coverage.csv build/publish/de.xml
+          python scripts/country_scope.py guide --scope DE --source build/publish/de.xml --output build/publish/de.xml
+          python scripts/refresh_crimetime.py --master build/publish/de.xml --report build/priority/crimetime-refresh.json
+          python scripts/refresh_new_astra.py --master build/publish/de.xml --report build/priority/new-astra-refresh.json
+          python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
+          bash scripts/validate_de_master.sh intermediate
+      - name: Validate only DE_MASTER and preserve its own receiver IDs
+        run: |
+          python scripts/prepare_independent_product.py --scope DE_MASTER --raw build/validated-input-de/de.xml.gz --output build/reconciled-de --baseline-dir build/public-baseline --base-url https://kaimandura.github.io/epg-de/ 
+      - name: Enforce existing final Master quality rules
+        run: bash scripts/validate_de_master.sh final
+      - name: Seal and validate live decoded logos and current programme coverage for DE_MASTER
+        run: |
+          python -m pip install -r requirements-test.txt
+          test_args=()
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then test_args=(--test-build); fi
+          python scripts/release_bundle.py "${test_args[@]}" --region DE_MASTER --source build/reconciled-de --output build/release-product 
+          PYTHONPATH=scripts python - <<'PYCODE'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from stage_core_release import check_core
+          files = {p.name:p for p in Path("build/release-product").glob("*.xml.gz")}
+          if len(files)!=1:
+              raise ValueError("single product must contain exactly one XMLTV file")
+          audit=check_core(files, datetime.now(timezone.utc))
+          Path("build/product-audit.json").write_text(json.dumps(audit,indent=2))
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epg-de-master-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/release-product/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-evidence-de-master-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/reconciled-de/*.json
+            build/product-audit.json
+            build/priority/*.json
+          if-no-files-found: warn
+

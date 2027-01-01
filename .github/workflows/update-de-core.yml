@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   de:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/feature/magenta-independent-publication'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -404,3 +404,4 @@ jobs:
           path: build/live-de-freshness.json
           if-no-files-found: error
           retention-days: 30
+
