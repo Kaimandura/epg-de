@@ -175,6 +175,17 @@ jobs:
           name: crimetime-proof-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/crimetime-proof/
           if-no-files-found: error
+      - name: Verify the exact Astra delta against the published Master
+        if: steps.scope.outputs.scope == 'ASTRA_DELTA'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_astra_delta.py --directory build/astra-delta --head "$HEAD_SHA"
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.scope == 'ASTRA_DELTA'
+        with:
+          name: astra-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/astra-delta/
+          if-no-files-found: error
       - name: Fetch logo identity metadata for an isolated release candidate
         if: steps.scope.outputs.scope == 'legacy-global'
         shell: bash
@@ -293,6 +304,16 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/verify_crimetime_incident.py --directory build/crimetime-proof --head "$HEAD_SHA" --roundtrip
+      - uses: actions/download-artifact@v4
+        if: needs.production-snapshot.outputs.scope == 'ASTRA_DELTA'
+        with:
+          name: astra-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/astra-delta
+      - name: Verify immutable Astra candidate roundtrip
+        if: needs.production-snapshot.outputs.scope == 'ASTRA_DELTA'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_astra_delta.py --directory build/astra-delta --head "$HEAD_SHA" --roundtrip
       - name: Download exact GitHub artifacts and exercise the Pages verifier
         if: needs.production-snapshot.outputs.scope == 'legacy-global'
         env:
