@@ -88,6 +88,8 @@ ADDRESS_SPLIT_PATHS = frozenset({
     "scripts/select_magenta_candidates.py",
     "scripts/refresh_magenta_candidates.py",
     "tests/test_magenta_split.py",
+    "tests/test_programme_freshness.py",
+    "tests/test_master_projection.py",
     "scripts/verify_independent_address_candidates.py",
     "scripts/select_release_scope.py",
     "tests/test_independent_product_release.py",

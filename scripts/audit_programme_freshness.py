@@ -19,7 +19,7 @@ PRODUCTS = {
 }
 
 # Individual addresses use the same per-country thresholds as before.
-PRODUCTS.update({"DE_MASTER":{"de":4},"DE_SAMSUNG":{"samsung":4},"DE_PLUTO":{"pluto":4},
+PRODUCTS.update({"MAGENTA":{"magenta":4},"DE_MASTER":{"de":4},"DE_SAMSUNG":{"samsung":4},"DE_PLUTO":{"pluto":4},
                  "DE_AMAZON":{"amazon":4},"USA_MASTER":{"usa":24},"USA_FAST":{"usa-fast":24},
                  "USA_LOCAL":{"usa-local":24},"USA_SPORTS":{"usa-sports":24}})
 
