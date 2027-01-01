@@ -9,8 +9,33 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import xml.etree.ElementTree as ET
 from epg_schedule_quality import assess_schedule
+from audit_epg_quality import parse_xmltv_time
 
 REGIONS = ("de", "at", "ch")
+# Incident 53137654427: overlapping expired source rows prevent the
+# intact current schedule from reaching the existing strict quality gate.
+EXPIRED_OVERLAP_REPAIR = {
+    "SamsungTVPlus.at.AT4100001P2": "Mark Rober TV",
+    "SamsungTVPlus.de.DE4100001GN": "Mark Rober TV",
+    "SamsungTVPlus.de.DE2000007B5": "Tennis+",
+}
+
+def recover_current_schedule(cid, nodes, channel, now, assessment):
+    """Quarantine expired records only; never choose between live conflicts."""
+    expected = EXPIRED_OVERLAP_REPAIR.get(cid)
+    if (expected is None or channel is None
+            or [n.text for n in channel.findall("display-name")] != [expected]
+            or assessment.invalid_count or not (assessment.overlap_count or assessment.duplicate_count)):
+        return None
+    expired = [p for p in nodes if parse_xmltv_time(p.get("stop")) <= now]
+    current = [p for p in nodes if parse_xmltv_time(p.get("stop")) > now]
+    if not expired:
+        return None
+    result = assess_schedule(current, now, 4, timedelta(0), minimum_contiguous_hours=4)
+    if not result.adequate:
+        return None
+    return current, result, [ET.tostring(p, encoding="unicode") for p in expired]
+
 
 def refresh(root, candidates, sources, now):
     old_channels = {c.get("id"): c for c in root.findall("channel")}
@@ -46,9 +71,17 @@ def refresh(root, candidates, sources, now):
             evidence["not_refreshed"].append({"id":cid,"reason":"missing_source_schedule"})
             continue
         assessment = assess_schedule(nodes, now, 4, timedelta(0), minimum_contiguous_hours=4)
+        quarantined = []
         if not assessment.adequate:
-            evidence["not_refreshed"].append({"id":cid,"reason":"source_quality_failed"})
-            continue
+            # The normal source check is unchanged. For the three reviewed
+            # identities only, isolate historical conflicts and independently
+            # revalidate every record that can still appear in the EPG.
+            unique = sum(c.get("id") == raw_id for c in sources[region].findall("channel")) == 1
+            recovered = recover_current_schedule(cid, nodes, channel.get(raw_id), now, assessment) if unique else None
+            if recovered is None:
+                evidence["not_refreshed"].append({"id":cid,"reason":"source_quality_failed"})
+                continue
+            nodes, assessment, quarantined = recovered
         if cid not in old_channels:
             ch = copy.deepcopy(channel[raw_id])
             ch.set("id",cid)
@@ -61,8 +94,11 @@ def refresh(root, candidates, sources, now):
             row = copy.deepcopy(p)
             row.set("channel",cid)
             replacements[cid].append(row)
-        evidence["refreshed"].append({"id":cid,"source":expected,"programmes":len(nodes),
-                                     "contiguous_until":assessment.contiguous_until.isoformat()})
+        record = {"id":cid,"source":expected,"programmes":len(nodes),
+                  "contiguous_until":assessment.contiguous_until.isoformat()}
+        if quarantined:
+            record["quarantined_expired_source_xml"] = quarantined
+        evidence["refreshed"].append(record)
     for p in root.findall("programme"):
         if p.get("channel") in replacements:
             root.remove(p)
