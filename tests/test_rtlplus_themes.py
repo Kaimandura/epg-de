@@ -128,6 +128,14 @@ class RTLPlusThemesTest(unittest.TestCase):
                 retained = [ET.tostring(n) for n in staged if n.get('id', n.get('channel')) == 'hundkatzemaus.de@SD']
                 self.assertEqual(retained, existing if snapshot is public_before else [])
 
+            # A malformed public Waipu catalogue must not prevent the exact
+            # independent Magenta fallback from refreshing healthy channels.
+            malformed=WaipuGuide(lambda _: {"stations":[None]})
+            staged=sample_master()
+            report=refresh(staged,NOW,Path(d),logos,fetch,logo_pass,public,waipu=malformed)
+            self.assertTrue(all(r["status"]=="verified" for r in report))
+            self.assertEqual(len(staged.findall("channel")),4)
+
 
 class WaipuGuideTest(unittest.TestCase):
     def fixture(self, cid, *, failure=None):
@@ -166,6 +174,18 @@ class WaipuGuideTest(unittest.TestCase):
         rows,assessment=WaipuGuide(fetch).records(CID,NOW)
         self.assertEqual(len(rows),33)
         self.assertTrue(assessment.adequate)
+    def test_malformed_catalogue_cached_as_handled_error(self):
+        for payload in ({"stations":[None]}, {"stations":[42]}, {"stations":"not a list"}):
+            calls=[]
+            def fetch(url):
+                calls.append(url)
+                return payload
+            guide=WaipuGuide(fetch)
+            for cid in WAIPU_IDENTITIES:
+                with self.assertRaises(ValueError):
+                    guide.records(cid,NOW)
+            self.assertEqual(calls,[WAIPU_CATALOG])
+
     def test_reject_wrong_identity_gap_duplicate(self):
         for failure in ("wrong_identity","gap","duplicate"):
             with self.subTest(failure=failure), self.assertRaises(ValueError):

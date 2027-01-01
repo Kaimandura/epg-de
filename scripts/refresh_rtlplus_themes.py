@@ -70,7 +70,7 @@ class WaipuGuide:
         if self.catalog is None and self.catalog_error is None:
             try:
                 self.catalog = self.fetch(WAIPU_CATALOG)["stations"]
-                if not isinstance(self.catalog, list):
+                if not isinstance(self.catalog, list) or not all(isinstance(row, dict) for row in self.catalog):
                     raise ValueError("invalid waipu station catalogue")
             except WAIPU_ERRORS as exc:
                 self.catalog_error = exc
@@ -92,6 +92,8 @@ class WaipuGuide:
             if not isinstance(batch, list) or not batch:
                 raise ValueError("empty or invalid waipu grid slot")
             for row in batch:
+                if not isinstance(row, dict):
+                    raise ValueError("invalid waipu programme object")
                 programme_id = row["id"]
                 title = row["title"]
                 if not isinstance(programme_id, str) or not programme_id or not isinstance(title, str) or not title.strip():
