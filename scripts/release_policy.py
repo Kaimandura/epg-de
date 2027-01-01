@@ -96,6 +96,13 @@ DETACHED_MASTER_IDS = frozenset({
     "SerienPlus.de@SD",
 })
 
+# Official nationwide discontinuation, effective 2027-01-01. Exact IDs
+# from the authenticated public Master, not an outage-driven exclusion.
+# https://hilfe.ard.de/artikel/abschaltung-fernsehprogramme/
+RETIRED_2027_MASTER_IDS=frozenset({"One.de@HD","One.de@SD",
+    "ARDalpha.de@HD","ARDalpha.de@SD","tagesschau24.de@HD","tagesschau24.de@SD"})
+DETACHED_MASTER_IDS=DETACHED_MASTER_IDS | RETIRED_2027_MASTER_IDS
+
 # These are explicit, reviewed *programme* identities, not name-only aliases.
 # The separate Samsung product keeps the historical regional IDs; only the
 # DE-MASTER projection is canonicalized. All projections must have identical
@@ -229,7 +236,13 @@ IDs (including US callsigns) are otherwise left intact.
     # Bundesliga's main channel and numbered event feeds can air identical
     # programmes temporarily but are not the same receiver identity.
     receiver = cid.casefold()
-    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd"}:
+    # Both receiver variants were already publicly served before the
+    # independent migration: failed run 53159490177 / reconciliation
+    # artifact 18410367896 shows that fresh source identities were merged.
+    # Preserve these exact legacy receiver variants, never create a new alias.
+    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd",
+                    "skysport3.de@hd","skysport3.de@sd","ntv.at@hd","ntv.at@sd",
+                    "sixxaustria.at@hd","sixxaustria.at@sd"}:
         return "receiver:" + receiver
     if re.fullmatch(r"skysportbundesliga[0-9]*\.de@(?:sd|hd|uhd)", receiver):
         return "receiver:" + receiver

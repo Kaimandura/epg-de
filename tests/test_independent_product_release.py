@@ -149,6 +149,119 @@ class IndependentAddressTests(TestCase):
         root=ET.fromstring(gzip.decompress((self.root/"fast-solo/usa-fast.xml.gz").read_bytes()))
         self.assertTrue(root.find("channel/display-name").text.startswith("US • "))
 
+    def test_canonical_receiver_id_uses_authentic_prior_id_not_new_hd(self):
+        from prepare_independent_product import verify_retention
+        old=self.root/"old-stable.gz"; raw=self.root/"raw-variants.gz"
+        guide(old,["AXNBlack.de@SD"]);guide(raw,["AXNBlack.de@HD","AXNBlack.de@SD"])
+        for path in (old,raw):
+            root=ET.fromstring(gzip.decompress(path.read_bytes()))
+            for channel in root.findall("channel"):
+                channel.find("display-name").text="AXN Black"
+            path.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+        report=reconcile({"DE-MASTER.xml.gz":raw},self.root/"stable","DE_MASTER",
+                         preferred_ids=set(inventory(old)))
+        result=self.root/"stable/de.xml.gz"
+        self.assertEqual(set(inventory(result)),{"AXNBlack.de@SD"})
+        verify_retention(old,result)
+        self.assertEqual({row["canonical_id"] for row in report["mapping"]},{"AXNBlack.de@SD"})
+        self.assertEqual(report["outputs"]["DE-MASTER.xml.gz"]["programmes"],3)
+        # Exact identity evidence, not merely a name, is required.
+        root=ET.fromstring(gzip.decompress(raw.read_bytes()))
+        for p in root.findall("programme"):
+            if p.get("channel")=="AXNBlack.de@SD":
+                p.find("title").text="Different "+p.findtext("title")
+        raw.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+        reconcile({"DE-MASTER.xml.gz":raw},self.root/"different","DE_MASTER",
+                  preferred_ids=set(inventory(old)))
+        self.assertEqual(set(inventory(self.root/"different/de.xml.gz")),
+                         {"AXNBlack.de@HD","AXNBlack.de@SD"})
+
+    def test_reviewed_existing_receiver_variants_remain_distinct(self):
+        ids=["SkySport3.de@HD","SkySport3.de@SD","ntv.at@HD","ntv.at@SD",
+             "sixxAustria.at@HD","sixxAustria.at@SD"]
+        raw=self.root/"existing-receivers.gz";guide(raw,ids)
+        root=ET.fromstring(gzip.decompress(raw.read_bytes()))
+        for channel in root.findall("channel"):
+            channel.find("display-name").text=channel.get("id").split("@")[0]
+        raw.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+        reconcile({"DE-MASTER.xml.gz":raw},self.root/"verified-variants","DE_MASTER",
+                  preferred_ids=set(ids))
+        self.assertEqual(set(inventory(self.root/"verified-variants/de.xml.gz")),set(ids))
+
+    def test_samsung_migration_requires_actual_retained_identity(self):
+        from prepare_independent_product import verify_retention,master_only_baseline
+        old=self.root/"master-before.gz";new=self.root/"master-after.gz";sibling=self.root/"samsung-before.gz"
+        guide(old,["Native.de","SamsungTVPlus.de.a"]);guide(new,["Native.de"])
+        guide(sibling,["SamsungTVPlus.de.a"])
+        self.assertEqual(verify_retention(old,new,sibling),["SamsungTVPlus.de.a"])
+        filtered,ids=master_only_baseline(old,sibling,self.root/"filtered.gz")
+        self.assertEqual(ids,["SamsungTVPlus.de.a"])
+        self.assertEqual(set(inventory(filtered)),{"Native.de"})
+        with self.assertRaisesRegex(ValueError,"published receiver IDs missing"):
+            verify_retention(old,new)
+        guide(sibling,["SamsungTVPlus.de.b"])
+        with self.assertRaisesRegex(ValueError,"unproven Samsung ownership migration"):
+            verify_retention(old,new,sibling)
+        guide(sibling,["SamsungTVPlus.de.a"])
+        root=ET.fromstring(gzip.decompress(sibling.read_bytes()))
+        root.find("channel/display-name").text="wrong station"
+        sibling.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+        with self.assertRaisesRegex(ValueError,"unproven Samsung ownership migration"):
+            verify_retention(old,new,sibling)
+        with self.assertRaisesRegex(ValueError,"must only be in DE-SAMSUNG"):
+            verify_retention(old,old,sibling)
+
+    def test_official_retirements_do_not_exempt_other_receivers(self):
+        from prepare_independent_product import verify_retention,master_only_baseline
+        old=self.root/"old-retired.gz";new=self.root/"new-retired.gz";sibling=self.root/"retired-samsung.gz"
+        guide(old,["Native.de","One.de@HD","ARDalpha.de@SD","tagesschau24.de@HD"])
+        guide(new,["Native.de"]);guide(sibling,["SamsungTVPlus.de.a"])
+        verify_retention(old,new,sibling)
+        filtered,_=master_only_baseline(old,sibling,self.root/"retired-filtered.gz")
+        self.assertEqual(set(inventory(filtered)),{"Native.de"})
+        guide(new,["Other.de"])
+        with self.assertRaisesRegex(ValueError,"Native.de"):
+            verify_retention(old,new,sibling)
+        guide(new,["Native.de","One.de@HD"])
+        with self.assertRaisesRegex(ValueError,"officially retired"):
+            verify_retention(old,new,sibling)
+
+    def test_recover_only_unmodified_current_baseline(self):
+        from datetime import datetime,timezone
+        from prepare_independent_product import recover_missing_current_master
+        old=self.root/"old-current.gz";raw=self.root/"raw-current.gz"
+        guide(old,["Current.de","Stale.de","Silverline.de"])
+        guide(raw,["Native.de"])
+        root=ET.fromstring(gzip.decompress(old.read_bytes()))
+        for p in root.findall("programme"):
+            if p.get("channel") in {"Current.de","Silverline.de"}:
+                p.set("start","20261219100000 +0000")
+                p.set("stop","20261219160000 +0000")
+        # Exactly one unchanged event per current channel, avoiding overlap.
+        for cid in ("Current.de","Silverline.de"):
+            for p in [n for n in root.findall("programme") if n.get("channel")==cid][1:]:
+                root.remove(p)
+        old.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+        result,restored=recover_missing_current_master(raw,old,self.root/"recovered.gz",
+                                                       datetime(2026,12,19,11,tzinfo=timezone.utc))
+        self.assertEqual([x["id"] for x in restored],["Current.de"])
+        self.assertEqual(set(inventory(result)),{"Native.de","Current.de"})
+        actual=ET.fromstring(gzip.decompress(result.read_bytes()))
+        self.assertEqual(ET.tostring(actual.find("programme[@channel='Current.de']")),
+                         ET.tostring(root.find("programme[@channel='Current.de']")))
+
+    def test_retention_rejects_unresolved_multiple_published_ids(self):
+        from prepare_independent_product import verify_retention
+        old=self.root/"old-both.gz";guide(old,["AXNBlack.de@HD","AXNBlack.de@SD"])
+        root=ET.fromstring(gzip.decompress(old.read_bytes()))
+        for channel in root.findall("channel"):
+            channel.find("display-name").text="AXN Black"
+        old.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+        reconcile({"DE-MASTER.xml.gz":old},self.root/"both","DE_MASTER",
+                  preferred_ids=set(inventory(old)))
+        with self.assertRaisesRegex(ValueError,"published receiver IDs missing"):
+            verify_retention(old,self.root/"both/de.xml.gz")
+
     def test_real_single_product_validation_roundtrip(self):
         from unittest.mock import patch
         from prepare_independent_product import prepare,THRESHOLDS

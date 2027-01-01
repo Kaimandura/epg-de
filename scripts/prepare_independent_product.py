@@ -8,12 +8,17 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+import xml.etree.ElementTree as ET
+from collections import defaultdict
+from epg_schedule_quality import assess_schedule
+from release_policy import DETACHED_MASTER_IDS, RETIRED_2027_MASTER_IDS
+from country_scope import is_swiss_id
 
 from release_policy import PRODUCT_SCOPES, inspect
 from reconcile_release import reconcile, compare_lkg
 from release_bundle import sha256
-from stage_split_release import published_origins, inventory
+from stage_split_release import published_origins, inventory, verify_receiver_continuity, verify_samsung_master_migration
 from audit_usa_epgs import playlist_ids, audit_xml
 from stage_core_release import check_core
 from verify_deployed_release import download
@@ -27,14 +32,10 @@ THRESHOLDS = {
 PREFIXES={"DE_SAMSUNG":"SamsungTVPlus.","DE_PLUTO":"PlutoTV.","DE_AMAZON":"AmazonPrime.de."}
 CATEGORIES={"USA_MASTER":"main","USA_FAST":"fast","USA_LOCAL":"local","USA_SPORTS":"sports"}
 
-def verify_retention(old, new):
-    before, after=inventory(old), inventory(new)
-    missing=set(before)-set(after)
-    if missing:
-        raise ValueError("published receiver IDs missing: "+repr(sorted(missing)[:30]))
-    for cid in before:
-        if not before[cid]&after[cid]:
-            raise ValueError("receiver identity changed: "+cid)
+def verify_retention(old, new, samsung_baseline=None):
+    return verify_receiver_continuity(inventory(old),inventory(new),
+        inventory(samsung_baseline) if samsung_baseline is not None else None)
+
 
 def fetch_baseline(base, name, stem, directory, fetch=download):
     directory.mkdir(parents=True,exist_ok=True)
@@ -71,16 +72,89 @@ def validate_mapping(scope, output, mapping, playlist, old, baseline_mapping=Non
     if len(coverage)!=1 or coverage[0]["category"]!=cat or int(coverage[0]["channel_count"])!=stats["channels"] or int(coverage[0]["programme_count"])!=stats["programmes"]:
         raise ValueError("USA category coverage evidence mismatch")
 
-def prepare(scope, raw, output, baseline, mapping=None, playlist=None):
+def recover_missing_current_master(raw, baseline, destination, now):
+    """Reuse only unmodified, still-current original published records.
+
+    Both dates and titles remain untouched. Unavailable or stale records
+    remain missing and the unchanged retention gate rejects the candidate.
+    A verified public baseline is required by the production caller.
+    """
+    with gzip.open(raw, "rb") as stream:
+        candidate=ET.parse(stream).getroot()
+    with gzip.open(baseline, "rb") as stream:
+        previous=ET.parse(stream).getroot()
+    if candidate.tag != "tv" or previous.tag != "tv":
+        raise ValueError("receiver recovery requires XMLTV roots")
+    current={c.get("id") for c in candidate.findall("channel")}
+    missing={c.get("id"):c for c in previous.findall("channel")
+             if c.get("id") not in current and c.get("id") not in DETACHED_MASTER_IDS
+             and not is_swiss_id(c.get("id"))}
+    rows=defaultdict(list)
+    for node in previous.findall("programme"):
+        if node.get("channel") in missing:
+            rows[node.get("channel")].append(node)
+    restored=[]
+    for cid,channel in sorted(missing.items()):
+        hours=24 if cid=="Silverline.de" else 4
+        assessment=assess_schedule(rows[cid],now,hours,timedelta(0),
+                                   minimum_contiguous_hours=hours)
+        if not assessment.adequate:
+            continue
+        candidate.insert(0,channel)
+        candidate.extend(rows[cid])
+        restored.append({"id":cid,"programmes":len(rows[cid]),
+                         "contiguous_until":assessment.contiguous_until.isoformat()})
+    if restored:
+        destination.parent.mkdir(parents=True,exist_ok=True)
+        with destination.open("wb") as target, gzip.GzipFile(filename="",fileobj=target,mode="wb",mtime=0) as stream:
+            ET.ElementTree(candidate).write(stream,encoding="utf-8",xml_declaration=True)
+        return destination,restored
+    return raw,restored
+
+
+def master_only_baseline(baseline, samsung, destination):
+    before=inventory(baseline)
+    moved=verify_samsung_master_migration(before,{},inventory(samsung))
+    with gzip.open(baseline,"rb") as stream:
+        root=ET.parse(stream).getroot()
+    for node in list(root):
+        cid=node.get("id") if node.tag=="channel" else node.get("channel")
+        if cid in moved or cid in RETIRED_2027_MASTER_IDS:
+            root.remove(node)
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    with destination.open("wb") as target, gzip.GzipFile(filename="",fileobj=target,mode="wb",mtime=0) as stream:
+        ET.ElementTree(root).write(stream,encoding="utf-8",xml_declaration=True)
+    return destination,sorted(moved)
+
+
+def prepare(scope, raw, output, baseline, mapping=None, playlist=None, samsung_baseline=None):
     name,stem=next(iter(PRODUCT_SCOPES[scope].items()))
     if scope not in THRESHOLDS:
         raise ValueError("unsupported new producer scope")
     # Use the existing identity reconciliation; no sibling product inputs.
-    report=reconcile({name:raw},output,scope,mapping)
-    before=reconcile({name:baseline},output/"baseline",scope)
+    public_baseline=baseline
+    moved=[]
+    if scope=="DE_MASTER" and samsung_baseline is not None:
+        baseline,moved=master_only_baseline(baseline,samsung_baseline,output.parent/(output.name+"-master-baseline.xml.gz"))
+    prior_ids = frozenset(inventory(baseline))
+    original_raw=raw
+    recovered=[]
+    if scope == "DE_MASTER":
+        raw,recovered=recover_missing_current_master(raw,baseline,
+            output.parent/(output.name+"-recovered-input.xml.gz"),datetime.now(timezone.utc))
+    report=reconcile({name:raw},output,scope,mapping,preferred_ids=prior_ids)
+    report["current_baseline_recovery"]={"original_candidate_sha256":sha256(original_raw),
+        "authenticated_baseline_sha256":sha256(public_baseline),"restored":recovered}
+    if samsung_baseline is not None:
+        report["samsung_ownership_migration"]={"receiver_ids":moved,"destination":"DE-SAMSUNG.xml.gz",
+            "public_master_sha256":sha256(public_baseline),"retained_samsung_sha256":sha256(samsung_baseline)}
+        report["official_2027_retirements"]={"receiver_ids":sorted(set(inventory(public_baseline))&RETIRED_2027_MASTER_IDS),
+            "source":"https://hilfe.ard.de/artikel/abschaltung-fernsehprogramme/"}
+    (output/"reconciliation.json").write_text(json.dumps(report,indent=2))
+    before=reconcile({name:baseline},output/"baseline",scope,preferred_ids=prior_ids)
     migrations=compare_lkg(report,before,scope)
     result=output/stem
-    verify_retention(baseline,result)
+    verify_retention(public_baseline,result,samsung_baseline if scope=="DE_MASTER" else None)
     channels,programmes=THRESHOLDS[scope]
     xml=output/stem.removesuffix(".gz")
     baseline_xml=output/"baseline-original.xml"
@@ -125,7 +199,8 @@ def main():
     args=parser.parse_args()
     name,stem=next(iter(PRODUCT_SCOPES[args.scope].items()))
     old=fetch_baseline(args.base_url,name,stem,args.baseline_dir)
-    prepare(args.scope,args.raw,args.output,old,args.mapping,args.playlist)
+    samsung=fetch_baseline(args.base_url,"DE-SAMSUNG.xml.gz","samsung.xml.gz",args.baseline_dir) if args.scope=="DE_MASTER" else None
+    prepare(args.scope,args.raw,args.output,old,args.mapping,args.playlist,samsung)
 
 
 if __name__=="__main__":

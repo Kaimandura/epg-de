@@ -194,7 +194,7 @@ jobs:
           fetch_baseline("https://kaimandura.github.io/epg-de/", "DE-MASTER.xml.gz",
                          "de.xml.gz", Path("build/public-baseline"))
           PYCODE
-          python scripts/finalize_master_epg.py --input build/publish/de.xml --output build/publish/de.xml --config config/master-cleanup.json --report build/publish/master-cleanup.csv --baseline build/public-baseline/de.xml.gz --preserve-existing-platform-ids
+          python scripts/finalize_master_epg.py --input build/publish/de.xml --output build/publish/de.xml --config config/master-cleanup.json --report build/publish/master-cleanup.csv --baseline build/public-baseline/de.xml.gz --preserve-existing-platform-ids --detach-samsung-copies
           python scripts/enrich_epg_logos.py --channels-csv upstream/database/data/channels.csv --logos-csv upstream/database/data/logos.csv --report build/publish/logo-coverage.csv build/publish/de.xml
           python scripts/country_scope.py guide --scope DE --source build/publish/de.xml --output build/publish/de.xml
           python scripts/refresh_crimetime.py --master build/publish/de.xml --report build/priority/crimetime-refresh.json

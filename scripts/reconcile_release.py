@@ -114,7 +114,7 @@ def choose(group, region, official):
     return winner, targets
 
 
-def reconcile(paths, output, region, mapping=None):
+def reconcile(paths, output, region, mapping=None, preferred_ids=()):
     if output.exists():
         raise ValueError(f'output must be a new directory: {output}')
     validate_file_set(paths, region)
@@ -166,8 +166,17 @@ def reconcile(paths, output, region, mapping=None):
                 if provider_ids and region != "DE_MASTER":
                     projected_ids[number][provider] = provider_ids
         else:
-            canonical[number] = winner.id
-            projected_ids[number] = {label: [winner.id] for label in targets}
+            # For a single independently released guide, retain a previously
+            # published exact receiver ID when real source identity evidence
+            # puts it in this group. Keep the chosen source schedule (owner)
+            # unchanged; only the canonical receiver ID is stable. Multiple
+            # prior IDs are NOT silently collapsed or cloned: the independent
+            # retention check still rejects that unresolved migration.
+            retained = {c.id for c in group if c.id in preferred_ids}
+            stable_id = (next(iter(retained)) if len(retained) == 1
+                         and len(paths) == 1 and not mapping else winner.id)
+            canonical[number] = stable_id
+            projected_ids[number] = {label: [stable_id] for label in targets}
         # A detached exact ID cannot be reintroduced by the provider
         # projection. Preserve its independent owner. Never discard an
         # additional, non-approved native Master identity to do this.

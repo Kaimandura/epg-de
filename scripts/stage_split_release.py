@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 from release_bundle import sha256
-from release_policy import FILES, PRODUCT_SCOPES, RELEASE_SCOPES, audit, name_key
+from release_policy import FILES, PRODUCT_SCOPES, RELEASE_SCOPES, audit, name_key, RETIRED_2027_MASTER_IDS
 from stage_release import select_run
 
 WORKFLOWS = {
@@ -50,11 +50,42 @@ def inventory(path):
                 root.remove(node)
         return out
 
+def verify_samsung_master_migration(before, after, samsung):
+    """User-approved ownership move, never a generic missing-ID exemption.
+
+    Every historical Samsung receiver must be present in the authenticated
+    retained DE-SAMSUNG inventory with unchanged identity. No current
+    Samsung schedule or successful new Samsung producer is required.
+    """
+    moved={cid for cid in before if cid.startswith("SamsungTVPlus.")}
+    if any(cid.startswith("SamsungTVPlus.") for cid in after):
+        raise ValueError("Samsung receiver IDs must only be in DE-SAMSUNG")
+    for cid in sorted(moved):
+        if cid not in samsung or not before[cid]&samsung[cid]:
+            raise ValueError("unproven Samsung ownership migration: "+cid)
+    return moved
+
+def verify_receiver_continuity(before, after, samsung=None):
+    moved=verify_samsung_master_migration(before,after,samsung) if samsung is not None else set()
+    retired=(set(before)&RETIRED_2027_MASTER_IDS) if samsung is not None else set()
+    if samsung is not None and set(after)&RETIRED_2027_MASTER_IDS:
+        raise ValueError("officially retired 2027 channel still in Master")
+    missing=set(before)-set(after)-moved-retired
+    if missing:
+        raise ValueError("published receiver IDs missing: "+repr(sorted(missing)[:30])+f" (total: {len(missing)})")
+    for cid in set(before)&set(after):
+        if not before[cid]&after[cid]:
+            raise ValueError("receiver identity changed: "+cid)
+    return sorted(moved)
+
+
 def verify_magenta_overlap(before_master, before_magenta, new_master, new_magenta, scope):
     # The previously shared receiver IDs are an explicit preservation contract.
     old_overlap = set(before_master) & set(before_magenta)
-    if scope == "DE_MASTER_CORE" and old_overlap - set(new_master):
-        raise ValueError("Master would lose previously shared Magenta IDs: " + repr(sorted(old_overlap-set(new_master))[:20]))
+    if scope in {"DE_MASTER_CORE","DE_MASTER"}:
+        required=old_overlap-RETIRED_2027_MASTER_IDS if scope=="DE_MASTER" else old_overlap
+        if required-set(new_master):
+            raise ValueError("Master would lose previously shared Magenta IDs: " + repr(sorted(required-set(new_master))[:20]))
     if scope == "MAGENTA" and set(before_magenta) - set(new_magenta):
         raise ValueError("Magenta would lose previously published receiver IDs: " + repr(sorted(set(before_magenta)-set(new_magenta))[:20]))
     for cid in set(new_master) & set(new_magenta):
@@ -137,6 +168,8 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
         paths[name]=candidate
         retained[name]=sha256(candidate)
     old_shared=[]
+    samsung_migrations=[]
+    retired_master_ids=[]
     if region in PRODUCT_SCOPES:
         for name,path in current.items():
             old_ids={}
@@ -148,12 +181,11 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
                 old_path=workspace/("previous-"+name)
                 old_path.write_bytes(data)
                 old_ids,new_ids=inventory(old_path),inventory(path)
-                missing=set(old_ids)-set(new_ids)
-                if missing:
-                    raise ValueError("product would lose published IDs: "+repr(sorted(missing)[:20]))
-                for cid in set(old_ids)&set(new_ids):
-                    if not old_ids[cid]&new_ids[cid]:
-                        raise ValueError("receiver identity changed: "+cid)
+                moved=verify_receiver_continuity(old_ids,new_ids,
+                    inventory(paths["DE-SAMSUNG.xml.gz"]) if scope=="DE_MASTER" else None)
+                if scope=="DE_MASTER":
+                    samsung_migrations=moved
+                    retired_master_ids=sorted(set(old_ids)&RETIRED_2027_MASTER_IDS)
             # Other products are not checked for current programmes/logos.
             # Only exact ID ownership/identity is checked across retained bytes.
             own_ids=inventory(path)
@@ -181,7 +213,7 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
             old_path.write_bytes(data)
             old_inventories[name]=inventory(old_path)
         old_shared=verify_magenta_overlap(old_inventories[MASTER],old_inventories[MAGENTA],
-                                          inventory(paths[MASTER]),inventory(paths[MAGENTA]),"DE_MASTER_CORE" if scope=="DE_MASTER" else scope)
+                                          inventory(paths[MASTER]),inventory(paths[MAGENTA]),scope)
     aliases=[]
     for directory in ([selected_dir] if region in PRODUCT_SCOPES else directories.values()):
         aliases.extend(json.loads((directory/"audit.json").read_text())["aliases"])
@@ -209,6 +241,8 @@ def stage_split(api, repository, output, workspace, policy_hash, fetch, check, s
         "previous_release_sha256":hashlib.sha256(previous_bytes).hexdigest(),
         "core_live_validation":strict,
         "previously_shared_magenta_receiver_ids":old_shared,
+        "master_samsung_ownership_migrations":samsung_migrations,
+        "master_officially_retired_2027_ids":retired_master_ids,
     },sort_keys=True,indent=2)+"\n")
     return retained
 

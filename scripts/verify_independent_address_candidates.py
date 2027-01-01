@@ -34,7 +34,7 @@ def check(directory):
     if actual!=proof["manifests"][scope]:
         raise ValueError("artifact roundtrip mismatch "+scope)
     current=directory/scope/name
-    verify_retention(directory/name,current)
+    verify_retention(directory/name,current,directory/"DE-SAMSUNG.xml.gz" if scope=="DE_MASTER" else None)
     new=inventory(current)
     for other,ids in inventories.items():
         if other==name or other.split("-")[0]!=name.split("-")[0]:
