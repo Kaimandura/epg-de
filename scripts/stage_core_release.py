@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 from stage_release import API, trusted_run, select_run, extract_bundle
 from release_bundle import policy_digest, verify, sha256
-from release_policy import FILES, RELEASE_SCOPES, audit
+from release_policy import FILES, PRODUCT_SCOPES, RELEASE_SCOPES, audit
 from audit_all_epg_products import inspect as inspect_product
 from audit_programme_freshness import audit_file
 from audit_logo_reachability import check_url
@@ -31,7 +31,7 @@ OLD_WORKFLOWS = {"DE": "update-epg.yml", "USA": "update-usa-epg.yml"}
 def fetch_bundle(api, repository, run, region, workflow, dest, required_policy):
     if not trusted_run(run, repository, workflow):
         raise ValueError(f"untrusted {region} producer")
-    prefix = "de-core" if region == "DE_CORE" else region.lower()
+    prefix = {"DE_CORE":"de-core", "DE_MASTER_CORE":"de-master-core"}.get(region, region.lower().replace("_","-"))
     name = f"epg-{prefix}-{run['id']}-{run['run_attempt']}"
     artifacts = api.get(f"/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
     matches = [a for a in artifacts if a["name"] == name and not a["expired"]]
@@ -55,7 +55,7 @@ def check_core(paths, now):
         structure = inspect_product(path)
         if structure["issues"]:
             raise ValueError(f"{name}: XMLTV/logo structure failed: {structure['issues'][:5]}")
-        fresh = audit_file(path, now, 4, require_silverline=name == "DE-MASTER.xml.gz")
+        fresh = audit_file(path, now, 24 if name.startswith("USA-") else 4, require_silverline=name == "DE-MASTER.xml.gz")
         if fresh["status"] != "passed":
             raise ValueError(f"{name}: freshness has not passed")
         details[name] = fresh
@@ -71,7 +71,7 @@ def check_core(paths, now):
     # cannot authorize a now-stale programme file.
     current_time = datetime.now(timezone.utc)
     for name, path in paths.items():
-        result = audit_file(path, current_time, 4, require_silverline=name == "DE-MASTER.xml.gz")
+        result = audit_file(path, current_time, 24 if name.startswith("USA-") else 4, require_silverline=name == "DE-MASTER.xml.gz")
         if result["status"] != "passed":
             raise ValueError(f"{name}: coverage expired during logo validation")
         details[name] = result
@@ -87,6 +87,10 @@ def stage_core(api, repository, output, workspace, policy_hash, fetch=download,
     previous = json.loads(previous_bytes)
     if previous.get("schema") != 1:
         raise ValueError("unrecognized previous release")
+    if scope in (set(PRODUCT_SCOPES)-{"CH"}) or scope == "DE_MASTER_CORE" or (set(PRODUCT_SCOPES)-{"CH"} | {"DE_MASTER_CORE"}) & set(previous["producers"]):
+        from stage_split_release import stage_split
+        return stage_split(api, repository, output, workspace, policy_hash, fetch, check,
+                           scope, previous_bytes)
     workspace.mkdir(parents=True)
     (workspace/"previous-release.json").write_bytes(previous_bytes)
     if scope not in {"DE_CORE", "CH", "USA", "DE_PROVIDER"}:
@@ -189,11 +193,12 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
-    parser.add_argument("--scope", choices=["DE_CORE", "CH", "USA", "DE_PROVIDER"], default="DE_CORE")
+    parser.add_argument("--scope", choices=sorted(set(PRODUCT_SCOPES) | {"DE_CORE", "DE_MASTER_CORE", "USA", "DE_PROVIDER"}), default="DE_CORE")
     args=parser.parse_args()
     repository=os.environ["GITHUB_REPOSITORY"]
     stage_core(API(repository,os.environ["GH_TOKEN"]),repository,args.output,args.workspace,policy_digest(Path.cwd()),scope=args.scope)
 
 if __name__=="__main__":
     main()
+
 

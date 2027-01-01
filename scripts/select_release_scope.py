@@ -62,6 +62,41 @@ ASTRA_PATHS = frozenset({
     "tests/test_release_scope.py",
 })
 
+ADDRESS_SPLIT_PATHS = frozenset({
+    ".github/workflows/deploy-product-pages.yml",
+    ".github/workflows/deploy-de-core-pages.yml",
+    ".github/workflows/deploy-epg-pages.yml",
+    ".github/workflows/update-de-core.yml",
+    ".github/workflows/update-epg.yml",
+    ".github/workflows/update-usa-epg.yml",
+    ".github/workflows/update-magenta.yml",
+    ".github/workflows/watch-de-core-publication.yml",
+    ".github/workflows/test-release.yml",
+    "scripts/stage_core_release.py",
+    "scripts/stage_split_release.py",
+    "scripts/release_policy.py",
+    "scripts/reconcile_release.py",
+    "scripts/audit_programme_freshness.py",
+    "scripts/build_us_epgs.py",
+    "scripts/export_platform_epgs.py",
+    "scripts/export_amazon_epg.py",
+    "scripts/prepare_independent_product.py",
+    "scripts/finalize_master_epg.py",
+    "scripts/select_individual_de_candidates.py",
+    "scripts/select_product_deployment.py",
+    "scripts/verify_magenta_split_candidate.py",
+    "scripts/select_magenta_candidates.py",
+    "scripts/refresh_magenta_candidates.py",
+    "tests/test_magenta_split.py",
+    "tests/test_programme_freshness.py",
+    "tests/test_master_projection.py",
+    "scripts/verify_independent_address_candidates.py",
+    "scripts/select_release_scope.py",
+    "tests/test_independent_product_release.py",
+    "docs/independent-addresses.md",
+} | {".github/workflows/update-product-"+scope+".yml" for scope in
+     ("de-master","de-samsung","de-pluto","de-amazon","usa-master","usa-fast","usa-local","usa-sports")})
+
 def select(paths, base_overrides=None, head_overrides=None, astra_hook_exact=False):
     paths = set(paths)
     if paths == ASTRA_PATHS and astra_hook_exact:
@@ -73,6 +108,8 @@ def select(paths, base_overrides=None, head_overrides=None, astra_hook_exact=Fal
             and base_overrides.get(TARGET) != LOGO
             and head_overrides == {**base_overrides, TARGET: LOGO}):
         return "RENNSTEIG_LOGO_DELTA"
+    if paths <= ADDRESS_SPLIT_PATHS and {".github/workflows/deploy-product-pages.yml","scripts/prepare_independent_product.py"} <= paths:
+        return "ADDRESS_SPLIT"
     if paths and paths <= RTL_PATHS and paths & {"scripts/refresh_free_rtlplus.py", "scripts/refresh_rtlplus_themes.py"}:
         return "RTL_DELTA"
     return "legacy-global"
@@ -100,3 +137,4 @@ if __name__ == "__main__":
             expected = original.replace(anchor, "      - name: Admit verified new Astra programmes individually\n        run: python scripts/refresh_new_astra.py --master build/publish/de.xml --report build/priority/new-astra-refresh.json\n\n"+anchor).replace(report, report+"            build/priority/new-astra-refresh.json\n")
             astra_hook_exact = workflow(args.head) == expected
     print(select(paths, base, head, astra_hook_exact))
+

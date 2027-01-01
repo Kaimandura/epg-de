@@ -149,6 +149,7 @@ class MasterProjectionTests(unittest.TestCase):
                        "R9.at@SD", "XITEHits.nl@Germany", "3sat.de@HD",
                        "ORFIII.at@HD", "SkySportBundesliga.de@SD", "TOPSERIEN.de@HD"]
         self.assertFalse(set(unaffected) & DETACHED_MASTER_IDS)
+        self.assertTrue({"One.de@HD","One.de@SD","ARDalpha.de@HD","ARDalpha.de@SD","tagesschau24.de@HD","tagesschau24.de@SD"} <= DETACHED_MASTER_IDS)
         affected = sorted(DETACHED_MASTER_IDS)
         guide(self.paths[MASTER], [(cid, cid, self.native) for cid in affected + unaffected])
         source_hash = hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest()
@@ -167,8 +168,8 @@ class MasterProjectionTests(unittest.TestCase):
             original = [ET.tostring(x) for x in source.findall(tag) if x.get(attr) in affected]
             recovered = [ET.tostring(x).strip() for x in detached.findall(tag)]
             self.assertEqual(original, recovered)
-        self.assertEqual(result["detached_master"]["channels"], 29)
-        self.assertEqual(result["detached_master"]["programmes"], 145)
+        self.assertEqual(result["detached_master"]["channels"], 35)
+        self.assertEqual(result["detached_master"]["programmes"], 175)
         self.assertEqual(result["detached_master"]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(result["original_input_programmes"],
                          result["input_programmes"] + result["detached_master"]["programmes"])

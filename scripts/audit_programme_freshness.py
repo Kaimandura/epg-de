@@ -18,6 +18,10 @@ PRODUCTS = {
     "USA": {"usa": 24, "usa-local": 24, "usa-fast": 24, "usa-sports": 24},
 }
 
+# Individual addresses use the same per-country thresholds as before.
+PRODUCTS.update({"MAGENTA":{"magenta":4},"DE_MASTER":{"de":4},"DE_SAMSUNG":{"samsung":4},"DE_PLUTO":{"pluto":4},
+                 "DE_AMAZON":{"amazon":4},"USA_MASTER":{"usa":24},"USA_FAST":{"usa-fast":24},
+                 "USA_LOCAL":{"usa-local":24},"USA_SPORTS":{"usa-sports":24}})
 
 def stamp(value):
     return datetime.strptime(value, "%Y%m%d%H%M%S %z").astimezone(timezone.utc)
@@ -136,4 +140,5 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

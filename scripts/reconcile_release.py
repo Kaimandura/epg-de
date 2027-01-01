@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 from country_scope import is_swiss_id
-from release_policy import (RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, DETACHED_MASTER_IDS, audit,
+from release_policy import (PRODUCT_SCOPES, RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, DETACHED_MASTER_IDS, audit,
                             configured_aliases, identity_groups, inspect,
                             master_projection, timestamp, validate_file_set,
                             verify_projection_source_schedules)
@@ -69,8 +69,8 @@ def regional_display_name(channel, region):
     first = next((node for node in names if (node.text or '').strip()), None)
     if first is None:
         return
-    prefix = 'US' if region == 'USA' else ('CH' if region == 'CH' else 'DE')
-    pattern = r'^(?:USA|US)\s*[:•|\-]\s*' if region == 'USA' else r'^(?:DE|CH)\s*[:•|\-]\s*'
+    prefix = 'US' if region == 'USA' or region.startswith('USA_') else ('CH' if region == 'CH' else 'DE')
+    pattern = r'^(?:USA|US)\s*[:•|\-]\s*' if region == 'USA' or region.startswith('USA_') else r'^(?:DE|CH)\s*[:•|\-]\s*'
     base = first.text.strip()
     while True:
         stripped = re.sub(pattern, '', base, flags=re.IGNORECASE).strip()
@@ -91,7 +91,7 @@ def regional_display_name(channel, region):
 
 def choose(group, region, official):
     def score(c):
-        if region in {'USA', 'CH'}:
+        if region == 'USA' or region.startswith('USA_') or region == 'CH':
             return (c.id not in official, '@' not in c.id, -c.count, c.file, c.id)
         # User-approved ownership: Magenta linear, original Pluto, then original
         # native linear/master, Samsung, and only genuinely independent Amazon.
@@ -114,7 +114,7 @@ def choose(group, region, official):
     return winner, targets
 
 
-def reconcile(paths, output, region, mapping=None):
+def reconcile(paths, output, region, mapping=None, preferred_ids=()):
     if output.exists():
         raise ValueError(f'output must be a new directory: {output}')
     validate_file_set(paths, region)
@@ -125,7 +125,7 @@ def reconcile(paths, output, region, mapping=None):
             official = {r['xmltv_id'] for r in csv.DictReader(stream)}
     channels = []
     detached_rows = {}
-    detached_scope = region in {"DE", "DE_CORE"}
+    detached_scope = region in {"DE", "DE_CORE", "DE_MASTER_CORE", "DE_MASTER"}
     source_programmes = 0
     for label, path in paths.items():
         rows, errors, summary = inspect(path, label)
@@ -143,7 +143,7 @@ def reconcile(paths, output, region, mapping=None):
     plan, destinations, canonical, owners, projected_ids = {}, {}, {}, {}, {}
     for number, group in enumerate(groups):
         winner, targets = choose(group, region, official)
-        projection = master_projection(group, aliases) if region in {"DE", "DE_CORE"} else None
+        projection = master_projection(group, aliases, single_master_input=region == "DE_MASTER") if region in {"DE", "DE_CORE", "DE_MASTER_CORE", "DE_MASTER", "DE_SAMSUNG"} else None
         if projection:
             verify_projection_source_schedules(group)
             # Keep the canonical native schedule authoritative when available;
@@ -153,14 +153,30 @@ def reconcile(paths, output, region, mapping=None):
                            if c.file == "DE-MASTER.xml.gz" and c.id == master_id), winner)
             provider = projection["provider_file"]
             provider_ids = sorted({c.id for c in group if c.file == provider})
-            targets = ([provider] if provider_ids else []) + ["DE-MASTER.xml.gz"]
-            canonical[number] = master_id
-            projected_ids[number] = {"DE-MASTER.xml.gz": [master_id]}
-            if provider_ids:
-                projected_ids[number][provider] = provider_ids
+            if region == "DE_SAMSUNG":
+                if not provider_ids:
+                    raise ValueError("missing approved Samsung projection IDs")
+                targets = [provider]
+                canonical[number] = winner.id
+                projected_ids[number] = {provider: provider_ids}
+            else:
+                targets = ([provider] if provider_ids and region != "DE_MASTER" else []) + ["DE-MASTER.xml.gz"]
+                canonical[number] = master_id
+                projected_ids[number] = {"DE-MASTER.xml.gz": [master_id]}
+                if provider_ids and region != "DE_MASTER":
+                    projected_ids[number][provider] = provider_ids
         else:
-            canonical[number] = winner.id
-            projected_ids[number] = {label: [winner.id] for label in targets}
+            # For a single independently released guide, retain a previously
+            # published exact receiver ID when real source identity evidence
+            # puts it in this group. Keep the chosen source schedule (owner)
+            # unchanged; only the canonical receiver ID is stable. Multiple
+            # prior IDs are NOT silently collapsed or cloned: the independent
+            # retention check still rejects that unresolved migration.
+            retained = {c.id for c in group if c.id in preferred_ids}
+            stable_id = (next(iter(retained)) if len(retained) == 1
+                         and len(paths) == 1 and not mapping else winner.id)
+            canonical[number] = stable_id
+            projected_ids[number] = {label: [stable_id] for label in targets}
         # A detached exact ID cannot be reintroduced by the provider
         # projection. Preserve its independent owner. Never discard an
         # additional, non-approved native Master identity to do this.
@@ -424,7 +440,7 @@ def main():
 
 
 def compare_lkg(current,baseline,region):
-    ratios={'channels':.70 if region in {'DE','DE_CORE'} else .65,'programmes':.60 if region in {'DE','DE_CORE'} else .55}
+    ratios={'channels':.70 if region in {'DE','DE_CORE','DE_MASTER_CORE','MAGENTA'} or region.startswith('DE_') else .65,'programmes':.60 if region in {'DE','DE_CORE','DE_MASTER_CORE','MAGENTA'} or region.startswith('DE_') else .55}
     migrations = []
     for label,previous in baseline['outputs'].items():
         if label in OPTIONAL_FILES:
@@ -459,4 +475,5 @@ def compare_lkg(current,baseline,region):
 
 if __name__ == '__main__':
     main()
+
 

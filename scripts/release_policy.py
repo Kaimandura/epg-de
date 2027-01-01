@@ -32,7 +32,22 @@ FILES = {
 RELEASE_SCOPES = {**FILES, "DE_CORE": {
     name: stem for name, stem in FILES["DE"].items()
     if name not in {"DE-PLUTO.xml.gz", "DE-AMAZON.xml.gz"}
-}}
+}, "DE_MASTER_CORE": {name: stem for name, stem in FILES["DE"].items() if name in {"DE-MASTER.xml.gz", "DE-SAMSUNG.xml.gz"}}}
+
+# Every public address has one independently authenticated producer scope.
+PRODUCT_SCOPES = {
+    "DE_MASTER": {"DE-MASTER.xml.gz": "de.xml.gz"},
+    "DE_SAMSUNG": {"DE-SAMSUNG.xml.gz": "samsung.xml.gz"},
+    "DE_PLUTO": {"DE-PLUTO.xml.gz": "pluto.xml.gz"},
+    "DE_AMAZON": {"DE-AMAZON.xml.gz": "amazon.xml.gz"},
+    "MAGENTA": {"DE-MAGENTA.xml.gz": "magenta.xml.gz"},
+    "USA_MASTER": {"USA-MASTER.xml.gz": "usa.xml.gz"},
+    "USA_FAST": {"USA-FAST.xml.gz": "usa-fast.xml.gz"},
+    "USA_LOCAL": {"USA-LOCAL.xml.gz": "usa-local.xml.gz"},
+    "USA_SPORTS": {"USA-SPORTS.xml.gz": "usa-sports.xml.gz"},
+    "CH": {"CH-MASTER.xml.gz": "ch.xml.gz"},
+}
+RELEASE_SCOPES.update(PRODUCT_SCOPES)
 
 OPTIONAL_FILES = {'DE-AMAZON.xml.gz'}
 
@@ -81,6 +96,13 @@ DETACHED_MASTER_IDS = frozenset({
     "SerienPlus.de@SD",
 })
 
+# Official nationwide discontinuation, effective 2027-01-01. Exact IDs
+# from the authenticated public Master, not an outage-driven exclusion.
+# https://hilfe.ard.de/artikel/abschaltung-fernsehprogramme/
+RETIRED_2027_MASTER_IDS=frozenset({"One.de@HD","One.de@SD",
+    "ARDalpha.de@HD","ARDalpha.de@SD","tagesschau24.de@HD","tagesschau24.de@SD"})
+DETACHED_MASTER_IDS=DETACHED_MASTER_IDS | RETIRED_2027_MASTER_IDS
+
 # These are explicit, reviewed *programme* identities, not name-only aliases.
 # The separate Samsung product keeps the historical regional IDs; only the
 # DE-MASTER projection is canonicalized. All projections must have identical
@@ -102,7 +124,7 @@ MASTER_PROJECTIONS = (
 )
 
 
-def master_projection(group, aliases):
+def master_projection(group, aliases, single_master_input=False):
     """Return one exact, explicitly approved projection or None.
 
     Any additional inferred member is a conflict, not permission to fold it
@@ -157,7 +179,7 @@ def verify_projection_source_schedules(group):
 
 def validate_file_set(names, region, extra=()):
     allowed = set(RELEASE_SCOPES[region]) | set(extra)
-    required = allowed - OPTIONAL_FILES
+    required = allowed if region in PRODUCT_SCOPES else allowed - OPTIONAL_FILES
     if not required <= set(names) <= allowed:
         raise ValueError(f'{region}: missing or unexpected release files: {sorted(set(names) ^ required)}')
 MAGENTA_REQUIRED = ["MagentaSport.de@SD", "MagentaTV.de@MSSport",
@@ -214,7 +236,13 @@ IDs (including US callsigns) are otherwise left intact.
     # Bundesliga's main channel and numbered event feeds can air identical
     # programmes temporarily but are not the same receiver identity.
     receiver = cid.casefold()
-    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd"}:
+    # Both receiver variants were already publicly served before the
+    # independent migration: failed run 53159490177 / reconciliation
+    # artifact 18410367896 shows that fresh source identities were merged.
+    # Preserve these exact legacy receiver variants, never create a new alias.
+    if receiver in {"3sat.de@hd", "3sat.de@sd", "orfiii.at@hd", "orfiii.at@sd",
+                    "skysport3.de@hd","skysport3.de@sd","ntv.at@hd","ntv.at@sd",
+                    "sixxaustria.at@hd","sixxaustria.at@sd"}:
         return "receiver:" + receiver
     if re.fullmatch(r"skysportbundesliga[0-9]*\.de@(?:sd|hd|uhd)", receiver):
         return "receiver:" + receiver
@@ -416,7 +444,7 @@ def audit(paths, aliases=None, require_active=True):
             }
             if (not set(placements) <= expected
                     or len(placements) != len(set(placements))
-                    or ("DE-MASTER.xml.gz", projection["master_id"]) not in placements):
+                    or ("DE-MASTER.xml.gz" in paths and ("DE-MASTER.xml.gz", projection["master_id"]) not in placements)):
                 violations.append({"reason": "invalid master projection",
                                    "occurrences": [{"file": c.file, "id": c.id,
                                                     "programmes": c.count} for c in group]})
@@ -437,5 +465,6 @@ def audit(paths, aliases=None, require_active=True):
     return {"status": "failed" if errors or violations else "passed", "errors": errors,
             "identity_violations": violations, "identity_evidence": evidence, "outputs": summaries,
             "aliases": list(aliases)}
+
 
 

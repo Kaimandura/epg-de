@@ -1,0 +1,99 @@
+name: Deploy independent EPG address
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        options: [DE_MASTER, DE_SAMSUNG, DE_PLUTO, DE_AMAZON, MAGENTA, USA_MASTER, USA_FAST, USA_LOCAL, USA_SPORTS]
+        default: DE_MASTER
+  workflow_run:
+    workflows: [Update product DE_MASTER, Update product DE_SAMSUNG, Update product DE_PLUTO, Update product DE_AMAZON, Update independent Magenta EPG, Update product USA_MASTER, Update product USA_FAST, Update product USA_LOCAL, Update product USA_SPORTS]
+    types: [completed]
+  schedule:
+    - cron: '1 * * * *'
+    - cron: '7 * * * *'
+    - cron: '13 * * * *'
+    - cron: '19 * * * *'
+    - cron: '25 * * * *'
+    - cron: '31 * * * *'
+    - cron: '37 * * * *'
+    - cron: '43 * * * *'
+    - cron: '49 * * * *'
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: epg-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Choose only the triggering address
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PRODUCER: ${{ github.event.workflow_run.name }}
+          MANUAL: ${{ inputs.scope }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: python scripts/select_product_deployment.py --event "$EVENT" --producer "$PRODUCER" --manual "$MANUAL" --schedule "$SCHEDULE"
+      - name: Install image decoder
+        if: steps.target.outputs.ready == 'true'
+        run: python -m pip install -r requirements-test.txt
+      - name: Stage selected address and preserve foreign bytes
+        if: steps.target.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE: ${{ steps.target.outputs.scope }}
+        run: python scripts/stage_core_release.py --scope "$SCOPE" --output build/pages --workspace build/producer-artifacts
+      - name: Verify unchanged public release before upload
+        if: steps.target.outputs.ready == 'true'
+        run: |
+          PYTHONPATH=scripts python - <<'PYCODE'
+          from pathlib import Path
+          import os
+          from verify_deployed_release import download
+          owner,repo=os.environ["GITHUB_REPOSITORY"].split("/")
+          if download(f"https://{owner.lower()}.github.io/{repo}/release.json") != Path("build/producer-artifacts/previous-release.json").read_bytes():
+              raise SystemExit("public release moved; retry scoped deployment")
+          PYCODE
+      - uses: actions/configure-pages@v5
+        if: steps.target.outputs.ready == 'true'
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.target.outputs.ready == 'true'
+        with:
+          path: build/pages
+      - uses: actions/deploy-pages@v4
+        if: steps.target.outputs.ready == 'true'
+        id: deployment
+      - name: Verify actual public byte identities and retained products
+        if: steps.target.outputs.ready == 'true'
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: python scripts/verify_deployed_release.py --source build/pages --url "$PAGE_URL" --report build/public-verification.json
+      - uses: actions/upload-artifact@v4
+        if: steps.target.outputs.ready == 'true'
+        with:
+          name: independent-public-verification-${{ github.run_id }}
+          path: build/public-verification.json
+          if-no-files-found: error
+
