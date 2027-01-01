@@ -51,8 +51,21 @@ CRIMETIME_PATHS = frozenset({
     "tests/test_release_scope.py",
 })
 
-def select(paths, base_overrides=None, head_overrides=None):
+ASTRA_PATHS = frozenset({
+    ".github/workflows/update-de-core.yml",
+    ".github/workflows/test-release.yml",
+    "scripts/select_release_scope.py",
+    "scripts/refresh_new_astra.py",
+    "scripts/verify_astra_delta.py",
+    "tests/fixtures/astra_2027_starts.json",
+    "tests/test_refresh_new_astra.py",
+    "tests/test_release_scope.py",
+})
+
+def select(paths, base_overrides=None, head_overrides=None, astra_hook_exact=False):
     paths = set(paths)
+    if paths == ASTRA_PATHS and astra_hook_exact:
+        return "ASTRA_DELTA"
     if paths == CRIMETIME_PATHS:
         return "CRIMETIME_REPAIR"
     if (paths <= RENNSTEIG_PATHS and "config/logo-overrides.json" in paths
@@ -76,4 +89,14 @@ if __name__ == "__main__":
             return json.loads(subprocess.check_output(
                 ["git", "show", f"{ref}:config/logo-overrides.json"]))
         base, head = overrides(args.base), overrides(args.head)
-    print(select(paths, base, head))
+    astra_hook_exact = False
+    if args.base and args.head and set(paths) == ASTRA_PATHS:
+        def workflow(ref):
+            return subprocess.check_output(["git", "show", f"{ref}:.github/workflows/update-de-core.yml"]).decode()
+        original = workflow(args.base)
+        anchor = "      - name: Quarantine DE-MASTER independently before platform gates\n"
+        report = "            build/priority/crimetime-refresh.json\n"
+        if original.count(anchor) == original.count(report) == 1:
+            expected = original.replace(anchor, "      - name: Admit verified new Astra programmes individually\n        run: python scripts/refresh_new_astra.py --master build/publish/de.xml --report build/priority/new-astra-refresh.json\n\n"+anchor).replace(report, report+"            build/priority/new-astra-refresh.json\n")
+            astra_hook_exact = workflow(args.head) == expected
+    print(select(paths, base, head, astra_hook_exact))

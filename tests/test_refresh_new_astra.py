@@ -51,4 +51,25 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual([x["status"] for x in r],["verified","retained_for_existing_gate","verified"])
         self.assertEqual(len([x for x in root.findall("programme") if x.get("channel")==cid]),1)
 
+    def test_exact_delta_rejects_unrelated_or_missing_records(self):
+        from verify_astra_delta import validate
+        from urllib.parse import urlsplit, parse_qs
+        from copy import deepcopy
+        old=ET.Element("tv")
+        ET.SubElement(old,"channel",id="RTLComedy.de")
+        ET.SubElement(old,"programme",channel="RTLComedy.de",start="20270101000000 +0000",stop="20270101010000 +0000")
+        new=deepcopy(old)
+        def download(url):
+            u=urlsplit(url)
+            cid=next(c for c,(_,_,host,_) in CHANNELS.items() if host=="https://"+u.hostname)
+            return page(cid,date.fromisoformat(parse_qs(u.query)["day"][0]))
+        refresh(new,NOW,download=download,verify_logo=lambda u:None)
+        self.assertEqual(set(validate(old,new,NOW)),set(CHANNELS))
+        tampered=deepcopy(new)
+        tampered.find("programme").set("start","20270101003000 +0000")
+        with self.assertRaises(ValueError):validate(old,tampered,NOW)
+        tampered=deepcopy(new)
+        tampered.remove(next(p for p in tampered.findall("programme") if p.get("channel")=="DMF1.de@HD" and p.get("start") <= "20270101080000 +0000" < p.get("stop")))
+        with self.assertRaises(ValueError):validate(old,tampered,NOW)
+
 if __name__=="__main__":unittest.main()
