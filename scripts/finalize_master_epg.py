@@ -243,6 +243,9 @@ def main() -> int:
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--skip-fallback", action="store_true")
+    parser.add_argument("--preserve-existing-platform-ids", action="store_true",
+                        help="Independent Master: retain platform IDs already in the authenticated public baseline")
+    parser.add_argument("--detach-samsung-copies",action="store_true",help="Move all Samsung receiver copies to the standalone address (ownership proof enforced separately)")
     args = parser.parse_args()
 
     root = load_root(args.input)
@@ -259,6 +262,9 @@ def main() -> int:
     if args.baseline and not args.skip_fallback:
         baseline_root = load_root(args.baseline)
         _, baseline_channels, baseline_programmes, _ = extract(baseline_root)
+
+    if args.preserve_existing_platform_ids and not baseline_channels:
+        raise SystemExit("Independent Master platform retention requires a nonempty public baseline.")
 
     restored = 0
     if not args.skip_fallback and baseline_channels:
@@ -325,11 +331,63 @@ def main() -> int:
             ]
         )
 
+    if args.detach_samsung_copies:
+        # Keep the native, reviewed Master projection; never retain the
+        # Samsung receiver ID itself. Only unchanged, current source events
+        # from the exact previously approved identity can be used.
+        from release_policy import MASTER_PROJECTIONS, name_key
+        from epg_schedule_quality import assess_schedule
+        now=datetime.now(timezone.utc)
+        for projection in MASTER_PROJECTIONS:
+            native=projection["master_id"]
+            if native in channels and assess_schedule(programmes.get(native,[]),now,4,timedelta(0),
+                                                        minimum_contiguous_hours=4).adequate:
+                continue
+            available=[]
+            for cid in projection["ids"]:
+                if cid==native or cid not in channels:
+                    continue
+                names={name_key(n) for n in display_names(channels[cid])}
+                if projection["expected_name"] not in names:
+                    raise ValueError("reviewed projection source identity changed: "+cid)
+                events=programmes.get(cid,[])
+                if assess_schedule(events,now,4,timedelta(0),minimum_contiguous_hours=4).adequate:
+                    available.append((cid,events))
+            if not available:
+                continue
+            # Source schedules must agree on every overlapping event. No
+            # timestamps or titles are synthesized or retimed.
+            def slots(events):
+                return [(parse_xmltv_datetime(p.get("start","")),parse_xmltv_datetime(p.get("stop","")),p.findtext("title")) for p in events]
+            for i,(_,events) in enumerate(available):
+                for _,other in available[i+1:]:
+                    for a,b,title in slots(events):
+                        for c,d,other_title in slots(other):
+                            if a<d and c<b and (a,b,title)!=(c,d,other_title):
+                                raise ValueError("conflicting reviewed native projection sources")
+            cid,events=available[0]
+            if native not in channels:
+                channel=deepcopy(baseline_channels.get(native,channels[cid]))
+                channel.set("id",native)
+                channels[native]=channel
+                order.append(native)
+            programmes[native]=[deepcopy(node) for node in events]
+            for node in programmes[native]:
+                node.set("channel",native)
+            report_rows.append(["RESTORE_REVIEWED_NATIVE_PROJECTION",cid,native,
+                                primary_name(channels[native]),len(events),"exact reviewed source; no event retiming"])
+
     drop_prefixes = [str(value) for value in config.get("drop_prefixes_from_master", [])]
     dropped_platform = 0
     if drop_prefixes:
         for channel_id in list(order):
             if not any(channel_id.startswith(prefix) for prefix in drop_prefixes):
+                continue
+            if args.preserve_existing_platform_ids and channel_id in baseline_channels and not (args.detach_samsung_copies and channel_id.startswith("SamsungTVPlus.")):
+                report_rows.append(["RETAIN_PUBLISHED_PLATFORM_ID", channel_id, channel_id,
+                                    primary_name(channels[channel_id]),
+                                    len(programmes.get(channel_id, [])),
+                                    "existing public Master receiver; validate independently"])
                 continue
             channel = channels.pop(channel_id, None)
             count = len(programmes.pop(channel_id, []))
@@ -372,10 +430,14 @@ def main() -> int:
             for same_schedule in by_signature.values():
                 if len(same_schedule) < 2:
                     continue
-                winner = max(
-                    same_schedule,
-                    key=lambda channel_id: winner_score(channel_id, channels[channel_id]),
-                )
+                published = [cid for cid in same_schedule if cid in baseline_channels]
+                # Do not silently discard a public receiver during the early
+                # cleanup. The canonical reconciliation still enforces the
+                # existing identity and inventory checks.
+                if args.preserve_existing_platform_ids and len(published) > 1:
+                    continue
+                winner = (published[0] if args.preserve_existing_platform_ids and len(published) == 1
+                          else max(same_schedule, key=lambda channel_id: winner_score(channel_id, channels[channel_id])))
                 for channel_id in same_schedule:
                     if channel_id == winner or channel_id not in channels:
                         continue
@@ -445,3 +507,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -22,19 +22,7 @@ from verify_deployed_release import download
 
 CANDIDATE_WORKFLOW = "test-live-de-core.yml"
 CANDIDATE_BRANCH = "fix/de-core-independent"
-LIFECYCLE_BRANCH = "repair/channel-lifecycle-20261229"
-CANDIDATE_BRANCHES = {CANDIDATE_BRANCH, "repair/arirang-logo-de-release-20261223", LIFECYCLE_BRANCH}
-LIFECYCLE_PATHS = frozenset({
-    '.github/workflows/test-live-de-core.yml', '.github/workflows/test-live-producers.yml',
-    '.github/workflows/test-release.yml', '.github/workflows/update-de-core.yml',
-    '.github/workflows/update-epg.yml', 'config/channel-lifecycle.json',
-    'scripts/channel_lifecycle.py', 'scripts/audit_programme_freshness.py',
-    'scripts/quarantine_invalid_programmes.py', 'scripts/reconcile_release.py',
-    'scripts/release_policy.py', 'scripts/validate_de_master.sh',
-    'scripts/verify_core_candidate.py', 'tests/test_channel_lifecycle.py',
-    'tests/test_master_release_validation.py', 'tests/test_release.py',
-    'docs/channel-lifecycle-2027.md',
-})
+CANDIDATE_BRANCHES = {CANDIDATE_BRANCH, "repair/arirang-logo-de-release-20261223"}
 
 
 def select_candidate(api, repository, head, wait_minutes=250, branch=CANDIDATE_BRANCH):
@@ -139,8 +127,6 @@ def main():
     foreign = [f["filename"] for f in files if f["filename"].startswith(("epg/", "data/usa", "config/us-epg", "scripts/build_us_epgs", ".github/workflows/update-usa-epg"))]
     if foreign:
         raise ValueError(f"DE core PR contains unrelated product/source changes: {foreign}")
-    if args.branch == LIFECYCLE_BRANCH and not {f['filename'] for f in files} <= LIFECYCLE_PATHS:
-        raise ValueError('unapproved change outside the exact lifecycle scope')
     report = verify_candidate(api, repository, args.head, policy_digest(Path.cwd()), args.output, args.workspace, branch=args.branch)
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print("DE core exact-head artifact and all retained public products verified; no publication performed.")

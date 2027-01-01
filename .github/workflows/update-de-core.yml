@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   de:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/feature/magenta-independent-publication'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -222,8 +222,11 @@ jobs:
       - name: Repair exact CrimeTime source gap independently before Master gate
         run: python scripts/refresh_crimetime.py --master build/publish/de.xml --report build/priority/crimetime-refresh.json
 
+      - name: Admit verified new Astra programmes individually
+        run: python scripts/refresh_new_astra.py --master build/publish/de.xml --report build/priority/new-astra-refresh.json
+
       - name: Quarantine DE-MASTER independently before platform gates
-        run: python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source build/publish/de.xml --output build/validated-input-de/de.xml
+        run: python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
 
       - name: Validate intermediate Master structure and required channels
         run: bash scripts/validate_de_master.sh intermediate
@@ -261,6 +264,7 @@ jobs:
             build/priority/verified-refresh.json
             build/priority/exact-provider-refresh.json
             build/priority/crimetime-refresh.json
+            build/priority/new-astra-refresh.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -269,7 +273,7 @@ jobs:
         run: |
           set -euo pipefail
           for provider in samsung magenta; do
-            python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
+            python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
           done
 
       - name: Preserve original invalid upstream records
@@ -376,7 +380,6 @@ jobs:
             build/de-core-final-audit.json
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
-            build/reconciled-de/lifecycle-baseline/*.jsonl
             build/reconciled-de/detached-master/records.xml.gz
             build/final-master-validation/freshness.json
           if-no-files-found: warn
@@ -401,3 +404,4 @@ jobs:
           path: build/live-de-freshness.json
           if-no-files-found: error
           retention-days: 30
+

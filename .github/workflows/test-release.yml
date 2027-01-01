@@ -90,7 +90,7 @@ jobs:
           if-no-files-found: warn
   production-snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223' || github.head_ref == 'repair/channel-lifecycle-20261229') && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
+    timeout-minutes: ${{ (github.head_ref == 'feature/magenta-independent-publication' || github.head_ref == 'feature/independent-epg-addresses-v2' || github.ref == 'refs/heads/main') && 360 || github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223') && github.event.pull_request.head.repo.full_name == github.repository && 300 || 30 }}
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
     steps:
@@ -108,7 +108,7 @@ jobs:
           PR_SAME_REPO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          IS_DE_CORE: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223' || github.head_ref == 'repair/channel-lifecycle-20261229') && github.event.pull_request.head.repo.full_name == github.repository }}
+          IS_DE_CORE: ${{ github.event_name == 'pull_request' && (github.head_ref == 'fix/de-core-independent' || github.head_ref == 'repair/arirang-logo-de-release-20261223') && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           if [[ "$IS_DE_CORE" == true ]]; then
             echo "scope=DE_CORE" >> "$GITHUB_OUTPUT"
@@ -122,6 +122,20 @@ jobs:
           else
             echo "scope=legacy-global" >> "$GITHUB_OUTPUT"
           fi
+      - name: Verify exact-head DE Master migration artifact independently
+        if: steps.scope.outputs.scope == 'ADDRESS_SPLIT'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python scripts/verify_independent_address_candidates.py --directory build/address-split --head "$PR_HEAD" --branch "$PR_BRANCH" --scope DE_MASTER
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.scope == 'ADDRESS_SPLIT'
+        with:
+          name: address-split-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/address-split/
+          compression-level: 0
+          if-no-files-found: error
       - name: Verify live RTL admission against the exact published master
         if: steps.scope.outputs.scope == 'RTL_DELTA'
         run: |
@@ -174,6 +188,17 @@ jobs:
         with:
           name: crimetime-proof-${{ github.run_id }}-${{ github.run_attempt }}
           path: build/crimetime-proof/
+          if-no-files-found: error
+      - name: Verify the exact Astra delta against the published Master
+        if: steps.scope.outputs.scope == 'ASTRA_DELTA'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_astra_delta.py --directory build/astra-delta --head "$HEAD_SHA"
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.scope == 'ASTRA_DELTA'
+        with:
+          name: astra-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/astra-delta/
           if-no-files-found: error
       - name: Fetch logo identity metadata for an isolated release candidate
         if: steps.scope.outputs.scope == 'legacy-global'
@@ -293,6 +318,24 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python scripts/verify_crimetime_incident.py --directory build/crimetime-proof --head "$HEAD_SHA" --roundtrip
+      - uses: actions/download-artifact@v4
+        if: needs.production-snapshot.outputs.scope == 'ASTRA_DELTA'
+        with:
+          name: astra-delta-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/astra-delta
+      - name: Verify immutable Astra candidate roundtrip
+        if: needs.production-snapshot.outputs.scope == 'ASTRA_DELTA'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/verify_astra_delta.py --directory build/astra-delta --head "$HEAD_SHA" --roundtrip
+      - uses: actions/download-artifact@v4
+        if: needs.production-snapshot.outputs.scope == 'ADDRESS_SPLIT'
+        with:
+          name: address-split-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/address-split
+      - name: Verify the exact DE Master artifact roundtrip
+        if: needs.production-snapshot.outputs.scope == 'ADDRESS_SPLIT'
+        run: python scripts/verify_independent_address_candidates.py --directory build/address-split --roundtrip
       - name: Download exact GitHub artifacts and exercise the Pages verifier
         if: needs.production-snapshot.outputs.scope == 'legacy-global'
         env:
@@ -305,3 +348,4 @@ jobs:
           path: build/pages/
           if-no-files-found: error
           compression-level: 0
+

@@ -61,6 +61,18 @@ class FreshnessTests(unittest.TestCase):
         self.write([("Silverline.de", -1, 24)], ("Silverline.de",))
         self.assertEqual(audit_file(self.path, NOW, 4, True)["status"], "passed")
 
+    def test_independent_magenta_keeps_four_hour_gate(self):
+        self.path = self.directory / "magenta.xml.gz"
+        self.write([("x", -1, 4)])
+        result = audit(self.directory, "MAGENTA", NOW)
+        self.assertEqual(set(result["products"]), {"magenta"})
+        self.assertEqual(result["status"], "passed")
+        # No other sibling file is needed, but a real gap must still fail.
+        self.write([("x", -1, 3.99)])
+        result = audit(self.directory, "MAGENTA", NOW)
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["products"]["magenta"]["gaps"][0]["required_hours"], 4)
+
     def test_missing_files_fail_whole_region(self):
         self.assertEqual(audit(self.directory, "USA", NOW)["status"], "failed")
 

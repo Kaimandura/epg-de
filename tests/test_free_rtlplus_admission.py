@@ -45,12 +45,40 @@ def open_candidates():
     return read_candidates(io.BytesIO(open_feed()), {sid for sid, _ in OPEN_EPG_IDENTITIES.values()})
 
 
+from refresh_rtlplus_themes import WaipuGuide, WAIPU_CATALOG, WAIPU_GRID
 class Tests(unittest.TestCase):
     def setUp(self):
         self.root = ET.fromstring('<tv><channel id="existing"><display-name>Existing</display-name></channel><programme channel="existing" start="20261227120000 +0000" stop="20261227130000 +0000"><title>Existing</title></programme></tv>')
         self.before = [ET.tostring(n) for n in self.root]
     def unchanged(self):
         self.assertEqual(self.before, [ET.tostring(n) for n in self.root if n.get("id")=="existing" or n.get("channel")=="existing"])
+    def test_malformed_waipu_catalogue_falls_back_to_free(self):
+        calls=[]
+        def malformed(url):
+            calls.append(url)
+            return {"stations":[None]}
+        report=refresh(self.root,NOW,fetch=feed,check_logo=lambda _:None,waipu=WaipuGuide(malformed))
+        self.assertTrue(all(r["status"]=="verified" and r["source"]==SOURCE for r in report))
+        self.assertEqual(calls,[WAIPU_CATALOG])
+        self.unchanged()
+
+    def test_waipu_uses_same_exact_master_identity_gate(self):
+        from refresh_free_rtlplus import verified
+        class Guide:
+            def records(self,cid,now):
+                return verified(cid,*feed(),now)
+        cid="RTLComedy.de"
+        ch=ET.SubElement(self.root,"channel",id=cid)
+        ET.SubElement(ch,"display-name").text="RTL Comedy SD"
+        result=refresh(self.root,NOW,fetch=feed,check_logo=lambda _:None,waipu=Guide(),
+                       public_snapshot=lambda:ET.Element("tv"))
+        by_id={r["channel"]:r for r in result}
+        self.assertEqual(by_id[cid]["status"],"deferred_candidate")
+        self.assertIn("master channel identity conflict",by_id[cid]["reason"])
+        self.assertTrue(all(r["status"]=="verified" and r["source"]==WAIPU_GRID
+                            for r in result if r["channel"]!=cid))
+        self.unchanged()
+
     def test_all(self):
         report = refresh(self.root, NOW, fetch=feed, check_logo=lambda _:None)
         self.assertTrue(all(r["status"]=="verified" for r in report))

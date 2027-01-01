@@ -149,6 +149,7 @@ class MasterProjectionTests(unittest.TestCase):
                        "R9.at@SD", "XITEHits.nl@Germany", "3sat.de@HD",
                        "ORFIII.at@HD", "SkySportBundesliga.de@SD", "TOPSERIEN.de@HD"]
         self.assertFalse(set(unaffected) & DETACHED_MASTER_IDS)
+        self.assertTrue({"One.de@HD","One.de@SD","ARDalpha.de@HD","ARDalpha.de@SD","tagesschau24.de@HD","tagesschau24.de@SD"} <= DETACHED_MASTER_IDS)
         affected = sorted(DETACHED_MASTER_IDS)
         guide(self.paths[MASTER], [(cid, cid, self.native) for cid in affected + unaffected])
         source_hash = hashlib.sha256(self.paths[MASTER].read_bytes()).hexdigest()
@@ -167,11 +168,33 @@ class MasterProjectionTests(unittest.TestCase):
             original = [ET.tostring(x) for x in source.findall(tag) if x.get(attr) in affected]
             recovered = [ET.tostring(x).strip() for x in detached.findall(tag)]
             self.assertEqual(original, recovered)
-        self.assertEqual(result["detached_master"]["channels"], 29)
-        self.assertEqual(result["detached_master"]["programmes"], 145)
+        self.assertEqual(result["detached_master"]["channels"], 38)
+        self.assertEqual(result["detached_master"]["programmes"], 190)
         self.assertEqual(result["detached_master"]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(result["original_input_programmes"],
                          result["input_programmes"] + result["detached_master"]["programmes"])
+
+    def test_official_rebrands_retain_exact_ids_aliases_and_programmes(self):
+        rows=[("DMF.de@SD","DMF",[(0,"Comedy")]),
+              ("ZDFneo.de@HD","ZDFneo HD",[(0,"Series")]),
+              ("ZDFneo.de@SD","ZDFneo",[(0,"Series")]),
+              ("ZDFinfo.de@HD","ZDFinfo HD",[(0,"Documentary")]),
+              ("ZDFinfo.de@SD","ZDFinfo",[(0,"Documentary")])]
+        guide(self.paths[MASTER],rows)
+        original=read(self.paths[MASTER])
+        out=self.root/"rebrand"
+        reconcile({MASTER:self.paths[MASTER]},out,"DE_MASTER",preferred_ids={i for i,_,_ in rows})
+        actual=read(out/"de.xml.gz")
+        self.assertEqual({c.get("id") for c in actual.findall("channel")},{i for i,_,_ in rows})
+        names={"DMF.de@SD":"DMF 2","ZDFneo.de@HD":"neo HD","ZDFneo.de@SD":"neo",
+               "ZDFinfo.de@HD":"info HD","ZDFinfo.de@SD":"info"}
+        for channel in actual.findall("channel"):
+            cid=channel.get("id")
+            self.assertEqual(channel.findtext("display-name"),"DE • "+names[cid])
+            old=next(name for i,name,_ in rows if i==cid)
+            self.assertIn(old,[n.text for n in channel.findall("display-name")])
+        self.assertCountEqual([ET.tostring(x).strip() for x in original.findall("programme")],
+                              [ET.tostring(x).strip() for x in actual.findall("programme")])
 
     def test_new_detached_ids_still_allowed_in_independent_usa_products(self):
         # The additional two exclusions are deliberately DE-MASTER-only.

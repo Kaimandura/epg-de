@@ -136,7 +136,7 @@ class ReleaseTests(unittest.TestCase):
         paths = self.files([("DE-MAGENTA.xml.gz", MAGENTA_REQUIRED, None)])
         self.assertEqual(audit(paths, [])['status'], 'passed')
         guide(paths['DE-MAGENTA.xml.gz'], MAGENTA_REQUIRED[:-1])
-        self.assertIn(f'DE-MAGENTA.xml.gz: missing/inactive required channel {MAGENTA_REQUIRED[-1]}', audit(paths, [])['errors'])
+        self.assertIn('DE-MAGENTA.xml.gz: missing/inactive required channel LiloTV.de@SD', audit(paths, [])['errors'])
 
     def test_bad_reference_and_inactive_fail(self):
         path = self.root / 'USA-FAST.xml.gz'

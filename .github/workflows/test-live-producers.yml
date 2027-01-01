@@ -314,7 +314,7 @@ jobs:
             build/publish/platforms/magenta.xml
 
       - name: Quarantine DE-MASTER independently before platform gates
-        run: python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source build/publish/de.xml --output build/validated-input-de/de.xml
+        run: python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
 
       - name: Validate intermediate Master structure and required channels
         run: bash scripts/validate_de_master.sh intermediate
@@ -356,7 +356,7 @@ jobs:
         run: |
           set -euo pipefail
           for provider in samsung pluto amazon magenta; do
-            python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
+            python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
           done
 
       - name: Preserve original invalid upstream records
@@ -487,7 +487,6 @@ jobs:
           path: |
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
-            build/reconciled-de/lifecycle-baseline/*.jsonl
             build/final-master-validation/freshness.json
           if-no-files-found: warn
           retention-days: 90

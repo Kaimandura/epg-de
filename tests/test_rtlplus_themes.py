@@ -9,7 +9,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from refresh_rtlplus_themes import (THEMES, SITE_ID, STATION_ID, parse_response,
-                                   verified_schedule, refresh, load_logo_urls)
+                                   verified_schedule, refresh, load_logo_urls, WaipuGuide, WAIPU_CATALOG, WAIPU_GRID, WAIPU_IDENTITIES)
 
 NOW = datetime(2026, 12, 27, 8, tzinfo=timezone.utc)
 DAY = NOW.date()
@@ -128,6 +128,68 @@ class RTLPlusThemesTest(unittest.TestCase):
                 retained = [ET.tostring(n) for n in staged if n.get('id', n.get('channel')) == 'hundkatzemaus.de@SD']
                 self.assertEqual(retained, existing if snapshot is public_before else [])
 
+            # A malformed public Waipu catalogue must not prevent the exact
+            # independent Magenta fallback from refreshing healthy channels.
+            malformed=WaipuGuide(lambda _: {"stations":[None]})
+            staged=sample_master()
+            report=refresh(staged,NOW,Path(d),logos,fetch,logo_pass,public,waipu=malformed)
+            self.assertTrue(all(r["status"]=="verified" for r in report))
+            self.assertEqual(len(staged.findall("channel")),4)
+
+
+class WaipuGuideTest(unittest.TestCase):
+    def fixture(self, cid, *, failure=None):
+        sid,name=WAIPU_IDENTITIES[cid]
+        def fetch(url):
+            if url==WAIPU_CATALOG:
+                return {"stations":[{"id":sid,"displayName":name if failure!="wrong_identity" else "Wrong"}]}
+            stamp=datetime.fromisoformat(url.rsplit("/",1)[1].replace("Z","+00:00"))
+            out=[]
+            for h in range(4):
+                start=stamp+timedelta(hours=h)
+                if failure=="gap" and h==1: continue
+                stop=start+timedelta(hours=1)
+                row={"id":start.isoformat(),"title":"Fixture only","startTime":start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                     "stopTime":stop.strftime("%Y-%m-%dT%H:%M:%SZ")}
+                out.append(row)
+                if failure=="duplicate" and h==1: out.append(dict(row,id="other-"+row["id"]))
+            return out
+        return WaipuGuide(fetch)
+
+    def test_all_seven_exact_current_programmes(self):
+        for cid in WAIPU_IDENTITIES:
+            rows, assessment=self.fixture(cid).records(cid,NOW)
+            self.assertEqual(len(rows),32)
+            self.assertTrue(assessment.adequate)
+            self.assertTrue(all(p.get("channel")==cid for p in rows))
+    def test_inclusive_lower_slot_boundary(self):
+        base=self.fixture(CID)
+        original=base.fetch
+        def fetch(url):
+            rows=original(url)
+            if url!=WAIPU_CATALOG:
+                start=datetime.fromisoformat(url.rsplit("/",1)[1].replace("Z","+00:00"))-timedelta(hours=1)
+                rows.append({"id":start.isoformat(),"title":"Fixture only","startTime":start.strftime("%Y-%m-%dT%H:%M:%SZ"),"stopTime":(start+timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+            return rows
+        rows,assessment=WaipuGuide(fetch).records(CID,NOW)
+        self.assertEqual(len(rows),33)
+        self.assertTrue(assessment.adequate)
+    def test_malformed_catalogue_cached_as_handled_error(self):
+        for payload in ({"stations":[None]}, {"stations":[42]}, {"stations":"not a list"}):
+            calls=[]
+            def fetch(url):
+                calls.append(url)
+                return payload
+            guide=WaipuGuide(fetch)
+            for cid in WAIPU_IDENTITIES:
+                with self.assertRaises(ValueError):
+                    guide.records(cid,NOW)
+            self.assertEqual(calls,[WAIPU_CATALOG])
+
+    def test_reject_wrong_identity_gap_duplicate(self):
+        for failure in ("wrong_identity","gap","duplicate"):
+            with self.subTest(failure=failure), self.assertRaises(ValueError):
+                self.fixture(CID,failure=failure).records(CID,NOW)
 
 if __name__ == '__main__':
     unittest.main()

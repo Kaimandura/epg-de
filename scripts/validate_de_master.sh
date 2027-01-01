@@ -40,9 +40,6 @@ if [[ "$stage" == final ]]; then
     FIFAPlus.uk@UnitedStates GrjngoWesternMovies.de@SD kronetv.at@SD; do
     args+=(--required-active-channel "$cid")
   done
-  if PYTHONPATH=scripts python -c 'from channel_lifecycle import retired_ids; raise SystemExit(0 if "LiloTV.de@SD" not in retired_ids() else 1)'; then
-    args+=(--required-active-channel LiloTV.de@SD)
-  fi
   baseline=""
   if [[ -f epg/de.xml.gz ]]; then
     mkdir -p build/baseline
@@ -80,6 +77,8 @@ python scripts/validate_channel_namespace.py \
   --forbid-id CrimeTime.us@SD
 
 if [[ "$stage" == final ]]; then
+  python scripts/validate_channel_namespace.py "$xml" \
+    --forbid-id LiloTV.de@SD --forbid-id VolksmusikTV.de@SD --forbid-id BVN.nl@SD
   PYTHONPATH=scripts python - "$gz" <<'PY'
 import json, sys
 from datetime import datetime, timezone

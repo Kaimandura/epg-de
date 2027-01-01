@@ -10,7 +10,6 @@ import hashlib
 import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
-from channel_lifecycle import ends
 
 PRODUCTS = {
     "CH": {"ch": 4},
@@ -19,6 +18,10 @@ PRODUCTS = {
     "USA": {"usa": 24, "usa-local": 24, "usa-fast": 24, "usa-sports": 24},
 }
 
+# Individual addresses use the same per-country thresholds as before.
+PRODUCTS.update({"MAGENTA":{"magenta":4},"DE_MASTER":{"de":4},"DE_SAMSUNG":{"samsung":4},"DE_PLUTO":{"pluto":4},
+                 "DE_AMAZON":{"amazon":4},"USA_MASTER":{"usa":24},"USA_FAST":{"usa-fast":24},
+                 "USA_LOCAL":{"usa-local":24},"USA_SPORTS":{"usa-sports":24}})
 
 def stamp(value):
     return datetime.strptime(value, "%Y%m%d%H%M%S %z").astimezone(timezone.utc)
@@ -86,13 +89,6 @@ def audit_file(path, now, default_hours, require_silverline=False):
     for cid in sorted(channels):
         hours = 24 if require_silverline and cid == "Silverline.de" else default_hours
         target = now + timedelta(hours=hours)
-        cutoff = ends().get(cid)
-        if cutoff is not None:
-            if now >= cutoff:
-                issues.append({"type": "retired_channel_present", "channel": cid})
-            else:
-                target = min(target, cutoff)
-                hours = (target - now).total_seconds() / 3600
         until = contiguous_end(schedules.get(cid, []), now, target)
         if until < target:
             gaps.append({"channel": cid, "required_hours": hours,
@@ -144,4 +140,5 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

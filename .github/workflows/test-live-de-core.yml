@@ -2,7 +2,7 @@
 name: Live DE-MASTER independent of Pluto
 on:
   push:
-    branches: [fix/de-core-independent, repair/arirang-logo-de-release-20261223, repair/channel-lifecycle-20261229]
+    branches: [fix/de-core-independent, repair/arirang-logo-de-release-20261223]
 permissions:
   contents: read
   actions: read
@@ -214,11 +214,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Repair exact CrimeTime source gap independently before Master gate
-        run: python scripts/refresh_crimetime.py --master build/publish/de.xml --report build/priority/crimetime-refresh.json
-
       - name: Quarantine DE-MASTER independently before platform gates
-        run: python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source build/publish/de.xml --output build/validated-input-de/de.xml
+        run: python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
 
       - name: Validate intermediate Master structure and required channels
         run: bash scripts/validate_de_master.sh intermediate
@@ -263,7 +260,7 @@ jobs:
         run: |
           set -euo pipefail
           for provider in samsung magenta; do
-            python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
+            python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
           done
 
       - name: Preserve original invalid upstream records
@@ -370,7 +367,6 @@ jobs:
             build/de-core-final-audit.json
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
-            build/reconciled-de/lifecycle-baseline/*.jsonl
             build/reconciled-de/detached-master/records.xml.gz
             build/final-master-validation/freshness.json
           if-no-files-found: warn

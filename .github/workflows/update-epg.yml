@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/validated-provider-release'
+    if: github.ref == 'refs/heads/codex/validated-provider-release'
     runs-on: ubuntu-latest
     timeout-minutes: 300
 
@@ -196,9 +196,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source build/publish/de.xml --output build/validated-input-de/de.xml
+          python scripts/quarantine_invalid_programmes.py --source build/publish/de.xml --output build/validated-input-de/de.xml
           for provider in samsung pluto amazon magenta; do
-            python scripts/quarantine_invalid_programmes.py --channel-lifecycle --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
+            python scripts/quarantine_invalid_programmes.py --source "build/publish/platforms/$provider.xml" --output "build/validated-input-de/$provider.xml"
           done
 
       - name: Preserve original invalid upstream records
@@ -333,7 +333,6 @@ jobs:
           path: |
             build/reconciled-de/*.json
             build/reconciled-de/*.jsonl
-            build/reconciled-de/lifecycle-baseline/*.jsonl
             build/reconciled-de/detached-master/records.xml.gz
             build/final-master-validation/freshness.json
           if-no-files-found: warn
@@ -464,3 +463,4 @@ jobs:
 
           echo "Publication failed after 3 race-safe attempts."
           exit 1
+
