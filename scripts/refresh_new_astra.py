@@ -54,14 +54,18 @@ def parse_page(html, cid, day):
     if len(lists) != 1:
         raise ValueError("missing or ambiguous schedule")
     rows = re.findall(r'<li(?:\s[^>]*)?>([\s\S]*?)</li>', lists[0])
-    if len(rows) < 2:
-        raise ValueError("incomplete daily schedule")
+    # Each source list item and time must be consumed exactly once. HTML
+    # permits optional closing li tags; reject an ambiguous combined row
+    # rather than silently extending a programme over an unparsed start.
+    if (len(rows) < 2 or len(rows) != len(re.findall(r"<li(?:\s[^>]*)?>", lists[0], re.I))
+            or len(rows) != len(re.findall(r"<time(?:\s[^>]*)?>", lists[0], re.I))):
+        raise ValueError("incomplete or partially consumed daily schedule")
     result = []
     midnight = datetime.combine(day, datetime.min.time(), BERLIN).astimezone(timezone.utc)
     tomorrow = datetime.combine(day + timedelta(days=1), datetime.min.time(), BERLIN).astimezone(timezone.utc)
     for row in rows:
         m = re.match(r'\s*<time datetime="([^"]+)">[^<]+</time>\s*<span>\s*([^<]+)', row)
-        if not m:
+        if not m or len(re.findall(r"<time(?:\s[^>]*)?>", row, re.I)) != 1 or re.search(r"<li(?:\s|>)", row, re.I):
             raise ValueError("unparsed programme row")
         timestamp = unescape(m.group(1))
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.0+)?\+00:00', timestamp):
@@ -145,6 +149,16 @@ def refresh(root, now, download=fetch, verify_logo=logo_ok, previous_fetch=fetch
         except (OSError,ValueError,TypeError,KeyError,ET.ParseError,http.client.HTTPException) as exc:
             # Do not silently drop a previously published channel. Exact prior
             # authenticated original records remain subject to the normal gate.
+            current = [c for c in root.findall("channel") if c.get("id") == cid]
+            current_records = [p for p in root.findall("programme") if p.get("channel") == cid]
+            if len(current) == 1 and name.casefold() in {(n.text or "").strip().casefold() for n in current[0].findall("display-name")}:
+                assessment = assess_schedule(current_records, now, 24, timedelta(0), minimum_contiguous_hours=24)
+                if (assessment.adequate and not any((assessment.gap_count, assessment.overlap_count,
+                                                    assessment.duplicate_count, assessment.invalid_count))
+                        and all(p.findtext("title", "").strip() for p in current_records)):
+                    report.append({"channel":cid,"status":"retained_adequate_current_for_existing_gate",
+                                   "reason":str(exc),"programmes":len(current_records)})
+                    continue
             if previous is None:
                 try:
                     previous,_=previous_fetch()

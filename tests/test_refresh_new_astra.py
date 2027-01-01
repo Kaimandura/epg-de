@@ -51,6 +51,29 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual([x["status"] for x in r],["verified","retained_for_existing_gate","verified"])
         self.assertEqual(len([x for x in root.findall("programme") if x.get("channel")==cid]),1)
 
+    def test_optional_li_end_cannot_hide_a_start(self):
+        cid="DMF1.de@HD"
+        day=date(2027,1,1)
+        with self.assertRaises(ValueError):
+            parse_page(page(cid,day).replace("</li>","",1),cid,day)
+
+    def test_failed_refresh_preserves_adequate_current(self):
+        from urllib.parse import urlsplit, parse_qs
+        root=ET.Element("tv")
+        def download(url):
+            u=urlsplit(url)
+            cid=next(c for c,(_,_,host,_) in CHANNELS.items() if host=="https://"+u.hostname)
+            return page(cid,date.fromisoformat(parse_qs(u.query)["day"][0]))
+        refresh(root,NOW,download=download,verify_logo=lambda u:None)
+        before=ET.tostring(root)
+        def unavailable(url):
+            raise OSError("source temporarily unavailable")
+        def no_snapshot():
+            self.fail("adequate current records should not be replaced from public")
+        reports=refresh(root,NOW,download=unavailable,previous_fetch=no_snapshot)
+        self.assertEqual(ET.tostring(root),before)
+        self.assertTrue(all(r["status"]=="retained_adequate_current_for_existing_gate" for r in reports))
+
     def test_exact_delta_rejects_unrelated_or_missing_records(self):
         from verify_astra_delta import validate
         from urllib.parse import urlsplit, parse_qs
