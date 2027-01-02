@@ -36,7 +36,7 @@ if [[ "$stage" == final ]]; then
   # release_policy/reconcile_release; no other receiver is exempted.
   for cid in \
     3sat.de@HD ORFIII.at@HD SkySportBundesliga.de@SD TOPSERIEN.de@HD \
-    R9.at@SD XITEHits.nl@Germany LiloTV.de@SD SportdigitalFUSSBALL2.de@HD \
+    R9.at@SD XITEHits.nl@Germany SportdigitalFUSSBALL2.de@HD \
     FIFAPlus.uk@UnitedStates GrjngoWesternMovies.de@SD kronetv.at@SD; do
     args+=(--required-active-channel "$cid")
   done
@@ -77,6 +77,8 @@ python scripts/validate_channel_namespace.py \
   --forbid-id CrimeTime.us@SD
 
 if [[ "$stage" == final ]]; then
+  python scripts/validate_channel_namespace.py "$xml" \
+    --forbid-id LiloTV.de@SD --forbid-id VolksmusikTV.de@SD --forbid-id BVN.nl@SD
   PYTHONPATH=scripts python - "$gz" <<'PY'
 import json, sys
 from datetime import datetime, timezone

@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 from country_scope import is_swiss_id
-from release_policy import (PRODUCT_SCOPES, RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, DETACHED_MASTER_IDS, audit,
+from release_policy import (PRODUCT_SCOPES, RELEASE_SCOPES, OPTIONAL_FILES, MAGENTA_REQUIRED, DETACHED_MASTER_IDS, MASTER_2027_NAMES, audit,
                             configured_aliases, identity_groups, inspect,
                             master_projection, timestamp, validate_file_set,
                             verify_projection_source_schedules)
@@ -331,6 +331,16 @@ def reconcile(paths, output, region, mapping=None, preferred_ids=()):
             for cid, n in published:
                 channel = ET.fromstring(ET.tostring(channel_nodes[n]))
                 channel.set("id", cid)
+                # Official rebrand: preserve the old names as receiver aliases.
+                if label == "DE-MASTER.xml.gz" and cid in MASTER_2027_NAMES:
+                    name = MASTER_2027_NAMES[cid]
+                    node = next((x for x in channel.findall("display-name") if x.text == name), None)
+                    if node is None:
+                        node = ET.Element("display-name")
+                        node.text = name
+                    else:
+                        channel.remove(node)
+                    channel.insert(0,node)
                 regional_display_name(channel, region)
                 stream.write(ET.tostring(channel, encoding='utf-8') + b'\n')
             for cid, n in published:

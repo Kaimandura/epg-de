@@ -23,7 +23,6 @@ REQUIRED = {
     "TOPSERIEN.de@HD": "Top Serien",
     "R9.at@SD": "R9 Österreich",
     "XITEHits.nl@Germany": "XITE Hits",
-    "LiloTV.de@SD": "Lilo TV",
     "SportdigitalFUSSBALL2.de@HD": "SPORTDIGITAL FUSSBALL 2",
     "FIFAPlus.uk@UnitedStates": "FIFA+",
     "GrjngoWesternMovies.de@SD": "Grjngo - Western Movies",
@@ -46,11 +45,13 @@ class MasterReleaseValidation(unittest.TestCase):
         self.guide("epg/de.xml.gz", 50)
         self.guide("build/validated-input-de/de.xml.gz", 25)
 
-    def guide(self, name, count, silverline_current=True, other_current=True, omit=None):
+    def guide(self, name, count, silverline_current=True, other_current=True, omit=None, retired=None):
         root = ET.Element("tv")
         ids = dict(REQUIRED)
         if omit:
             ids.pop(omit)
+        if retired:
+            ids[retired]=retired
         ids.update({f"Example{i}.de":f"Example channel {i}" for i in range(count-len(ids))})
         start = datetime.now(timezone.utc).replace(minute=0,second=0,microsecond=0)-timedelta(hours=1)
         for cid, display in ids.items():
@@ -88,11 +89,11 @@ class MasterReleaseValidation(unittest.TestCase):
         self.assertNotEqual(result.returncode,0)
         self.assertIn("Required channel missing: R9.at@SD",result.stdout+result.stderr)
 
-    def test_final_rejects_removed_lilo_tv(self):
-        self.guide("build/reconciled-de/de.xml.gz",40,omit="LiloTV.de@SD")
+    def test_final_rejects_retired_lilo_tv_reintroduced(self):
+        self.guide("build/reconciled-de/de.xml.gz",40,retired="LiloTV.de@SD")
         result=self.run_stage("final")
         self.assertNotEqual(result.returncode,0)
-        self.assertIn("Required channel missing: LiloTV.de@SD",result.stdout+result.stderr)
+        self.assertIn("Forbidden channel IDs found: ['LiloTV.de@SD']",result.stdout+result.stderr)
 
     def test_final_rejects_removed_sportdigital_fussball_2(self):
         self.guide("build/reconciled-de/de.xml.gz",40,omit="SportdigitalFUSSBALL2.de@HD")

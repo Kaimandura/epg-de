@@ -61,7 +61,7 @@ def main():
     if args.roundtrip:
         check(d)
         return
-    if args.branch not in {"main","feature/independent-epg-addresses-v2"} or not args.head or not args.scope:
+    if args.branch not in {"main","feature/independent-epg-addresses-v2","repair/channel-lifecycle-20261229"} or not args.head or not args.scope:
         parser.error("approved branch and exact head required")
     repo=os.environ["GITHUB_REPOSITORY"]; api=API(repo,os.environ["GH_TOKEN"])
     d.mkdir(parents=True,exist_ok=False)

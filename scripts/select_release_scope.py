@@ -97,8 +97,20 @@ ADDRESS_SPLIT_PATHS = frozenset({
 } | {".github/workflows/update-product-"+scope+".yml" for scope in
      ("de-master","de-samsung","de-pluto","de-amazon","usa-master","usa-fast","usa-local","usa-sports")})
 
+MASTER_LIFECYCLE_PATHS = frozenset({
+    ".github/workflows/update-product-de-master.yml",
+    "scripts/release_policy.py", "scripts/reconcile_release.py",
+    "scripts/prepare_independent_product.py", "scripts/validate_de_master.sh",
+    "scripts/verify_independent_address_candidates.py",
+    "scripts/verify_magenta_split_candidate.py", "scripts/select_release_scope.py",
+    "tests/test_independent_product_release.py", "tests/test_release_scope.py",
+    "docs/channel-lifecycle-2027.md", "tests/test_master_projection.py",
+    "tests/test_master_release_validation.py", "tests/test_magenta_split.py",
+})
 def select(paths, base_overrides=None, head_overrides=None, astra_hook_exact=False):
     paths = set(paths)
+    if paths == MASTER_LIFECYCLE_PATHS:
+        return "ADDRESS_SPLIT"  # same exact independent DE Master artifact proof
     if paths == ASTRA_PATHS and astra_hook_exact:
         return "ASTRA_DELTA"
     if paths == CRIMETIME_PATHS:

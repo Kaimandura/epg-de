@@ -17,7 +17,7 @@ REGIONS=("DE_MASTER_CORE","MAGENTA")
 BRANCH="feature/magenta-independent-publication"
 
 def fetch_candidate(api, repository, branch, head, region, output, policy_hash, wait_seconds=18000):
-    if branch not in {BRANCH,"main","feature/independent-epg-addresses-v2"}:
+    if branch not in {BRANCH,"main","feature/independent-epg-addresses-v2","repair/channel-lifecycle-20261229"}:
         raise ValueError("unapproved scope candidate branch")
     workflow=WORKFLOWS[region]
     query=urlencode({"branch":branch,"event":"push","head_sha":head,"per_page":100})

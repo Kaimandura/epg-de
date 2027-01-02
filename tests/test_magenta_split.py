@@ -25,7 +25,7 @@ class SplitTests(TestCase):
         self.api=self.fixture.api
         self.public=self.fixture.public
         self.base_manifest=json.loads(self.public[BASE+"release.json"])
-        self.shared=list(MAGENTA_REQUIRED)
+        self.shared=[cid for cid in MAGENTA_REQUIRED if cid != "LiloTV.de@SD"]
         self.add_bundle("DE_CORE",3,"update-de-core.yml",self.shared,old=True)
         self.add_bundle("DE_MASTER_CORE",4,"update-de-core.yml",self.shared+["RTLComedy.de"])
         self.add_bundle("MAGENTA",5,"update-magenta.yml",self.shared,shift=True)
@@ -40,7 +40,7 @@ class SplitTests(TestCase):
             elif name=="DE-SAMSUNG.xml.gz":
                 channels=["SamsungTVPlus.de.a"]
             else:
-                channels=ids
+                channels=[*ids, "LiloTV.de@SD"] if name=="DE-MAGENTA.xml.gz" else ids
             path=src/stem
             guide(path,channels)
             if shift and name=="DE-MAGENTA.xml.gz":

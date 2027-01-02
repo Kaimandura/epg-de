@@ -100,7 +100,13 @@ DETACHED_MASTER_IDS = frozenset({
 # from the authenticated public Master, not an outage-driven exclusion.
 # https://hilfe.ard.de/artikel/abschaltung-fernsehprogramme/
 RETIRED_2027_MASTER_IDS=frozenset({"One.de@HD","One.de@SD",
-    "ARDalpha.de@HD","ARDalpha.de@SD","tagesschau24.de@HD","tagesschau24.de@SD"})
+    "ARDalpha.de@HD","ARDalpha.de@SD","tagesschau24.de@HD","tagesschau24.de@SD",
+    # https://www.lilotv.de/abschaltung/
+    "LiloTV.de@SD","VolksmusikTV.de@SD",
+    # https://www.rijksoverheid.nl/actueel/nieuws/2026/04/30/definitief-besluit-beeindiging-npo-campus-radio-en-npo-soul--jazz-npo-2-extra-bvn-en-bvn-online
+    "BVN.nl@SD"})
+MASTER_2027_NAMES = {"DMF.de@SD": "DMF 2", "ZDFneo.de@HD":"neo HD",
+    "ZDFneo.de@SD":"neo", "ZDFinfo.de@HD":"info HD", "ZDFinfo.de@SD":"info"}
 DETACHED_MASTER_IDS=DETACHED_MASTER_IDS | RETIRED_2027_MASTER_IDS
 
 # These are explicit, reviewed *programme* identities, not name-only aliases.
