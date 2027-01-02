@@ -220,7 +220,17 @@ jobs:
           files = {p.name:p for p in Path("build/release-product").glob("*.xml.gz")}
           if len(files)!=1:
               raise ValueError("single product must contain exactly one XMLTV file")
-          audit=check_core(files, datetime.now(timezone.utc))
+          from audit_programme_freshness import audit_file
+          started=datetime.now(timezone.utc)
+          try:
+              audit=check_core(files, started)
+          except ValueError as exc:
+              failed=datetime.now(timezone.utc)
+              diagnostic={"error":str(exc),"start_time":started.isoformat(),"failure_time":failed.isoformat(),
+                          "initial":{n:audit_file(p,started,4,require_silverline=True) for n,p in files.items()},
+                          "failed":{n:audit_file(p,failed,4,require_silverline=True) for n,p in files.items()}}
+              Path("build/product-audit.json").write_text(json.dumps(diagnostic,indent=2))
+              raise
           Path("build/product-audit.json").write_text(json.dumps(audit,indent=2))
           PYCODE
       - uses: actions/upload-artifact@v4
@@ -239,6 +249,7 @@ jobs:
             build/reconciled-de/official-retired-public.xml.gz
             build/reconciled-de/detached-master/records.xml.gz
             build/product-audit.json
+            build/final-master-validation/freshness.json
             build/priority/*.json
           if-no-files-found: warn
 

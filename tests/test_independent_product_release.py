@@ -233,6 +233,58 @@ class IndependentAddressTests(TestCase):
         with self.assertRaisesRegex(ValueError,"officially retired"):
             verify_retention(old,new,sibling)
 
+    def test_1live_next_day_start_closes_truncated_terminal_source(self):
+        from datetime import date,datetime,timedelta,timezone
+        from prepare_independent_product import onet_1live_day,onet_1live_grid,refresh_1live,ONET_1LIVE,WDR_1LIVE
+        from audit_programme_freshness import stamp
+        from epg_schedule_quality import assess_schedule
+        today=date(2027,1,2)
+        def page(day):
+            starts=[(day,"06:00","1LIVE"),(day,"09:00","1LIVE 396"),
+                    (day,"14:00","1LIVE"),(day,"18:00","1LIVE Moving"),
+                    (day,"22:00","1LIVE DJ Session"),(day+timedelta(days=1),"01:00","Die junge Nacht der ARD")]
+            items=[{"position":i,"item":{"@type":"BroadcastEvent","name":title,"url":"https://programtv.onet.pl/tv/test",
+                    "startDate":d.isoformat()+"T"+t+":00+01:00"}} for i,(d,t,title) in enumerate(starts,1)]
+            return (f'<link rel="canonical" href="{ONET_1LIVE}"><h1>Program EinsLive</h1>'
+                    f'<span class="date">Date <span>{day.isoformat()}</span></span>'
+                    '<script type="application/ld+json">'+json.dumps({"@type":"ItemList","itemListElement":items})+'</script>').encode()
+        def fetch(url):
+            return page(today+timedelta(days=int(url.split("=")[-1])))
+        now=datetime(2027,1,2,21,0,29,tzinfo=timezone.utc)
+        rows,evidence=onet_1live_grid(now,fetch)
+        self.assertEqual(len(evidence),4)
+        self.assertTrue(assess_schedule(rows,now,24,timedelta(0),minimum_contiguous_hours=24).adequate)
+        night=next(p for p in rows if p.get("start")=="20270103000000 +0000")
+        self.assertEqual(night.get("stop"),"20270103050000 +0000")
+        self.assertEqual(night.findtext("title"),"Die junge Nacht der ARD")
+        self.assertFalse(any(p.get("start")=="20270105000000 +0000" for p in rows))
+        with self.assertRaisesRegex(ValueError,"page date mismatch"):
+            onet_1live_day(page(today),today+timedelta(days=1))
+        old=self.root/"old-1live.gz";raw=self.root/"raw-1live.gz";new=self.root/"new-1live.gz"
+        guide(old,[WDR_1LIVE,"Native.de"])
+        root=ET.fromstring(gzip.decompress(old.read_bytes()))
+        for p in root.findall("programme"):
+            if p.get("channel")==WDR_1LIVE: root.remove(p)
+        relevant=[p for p in rows if stamp(p.get("start")).date()==today][:5]
+        for p in relevant:
+            # Authentic source titles; upstream bug removes continuity at last daily row.
+            if p.get("start")=="20270102210000 +0000":
+                p.set("stop","20270102220000 +0000")
+            root.append(p)
+        old.write_bytes(gzip.compress(ET.tostring(root),mtime=0))
+        candidate=ET.fromstring(gzip.decompress(old.read_bytes()))
+        for node in list(candidate):
+            if (node.get("id") or node.get("channel"))==WDR_1LIVE:
+                candidate.remove(node)
+        raw.write_bytes(gzip.compress(ET.tostring(candidate),mtime=0))
+        result,report=refresh_1live(raw,old,new,now,fetch)
+        self.assertEqual(result,new)
+        self.assertEqual(report["status"],"verified_exact_source")
+        changed=ET.fromstring(gzip.decompress(new.read_bytes()))
+        self.assertEqual([ET.tostring(x) for x in changed if (x.get("id") or x.get("channel"))=="Native.de"],
+                         [ET.tostring(x) for x in candidate])
+        self.assertIn(WDR_1LIVE,inventory(new))
+
     def test_recover_only_unmodified_current_baseline(self):
         from datetime import datetime,timezone
         from prepare_independent_product import recover_missing_current_master
